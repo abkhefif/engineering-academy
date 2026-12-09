@@ -27,8 +27,8 @@ $('#markdown').onclick=()=>{
  download('academy-bilan.md','# Bilan Engineering Academy\n\n'+new Date().toLocaleDateString('fr-FR')+'\n\n'+attempts+'\n## Carnet d’erreurs\n\n'+(notebook||'Aucune erreur enregistrée.')+'\n\n## Révisions\n\n'+reviews,'text/markdown');
 };
 
-const pages={'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
-for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];render();};$('#nav').append(b);}
+const pages={'Leçon':lessonHome,'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
+for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];document.body.classList.remove('lesson-mode');render();};$('#nav').append(b);}
 
 function home(){
  const skills=[...new Set(exercises.map(q=>q.skill))];
@@ -204,4 +204,89 @@ function complexity(){app.innerHTML='<h1>Complexity Master</h1><p>Comparer des f
 function imports(){app.innerHTML='<h1>Faire évoluer ton atelier</h1><div class="card"><h2>Importer des exercices JSON</h2><p>Les versions supérieures remplacent le contenu du même identifiant. Les tentatives précédentes conservent leur réponse et leur correction.</p><input type="file" id="pack" accept=".json,application/json"><p id="import-result" role="status"></p></div><div class="card"><h2>Restaurer une sauvegarde</h2><p>Fusionne les tentatives et le carnet d’erreurs par identifiant avec l’historique présent.</p><input type="file" id="backup" accept=".json,application/json"><p id="restore-result" role="status"></p></div>';
 $('#pack').onchange=async e=>{try{const pack=validatePack(JSON.parse(await e.target.files[0].text()));state.custom=mergeExercises(state.custom,pack.exercises);exercises=mergeExercises(exercises,pack.exercises);save();$('#import-result').textContent=`${pack.exercises.length} exercices traités.`;}catch(err){$('#import-result').textContent=err.message;}};
 $('#backup').onchange=async e=>{try{const backup=JSON.parse(await e.target.files[0].text());if(backup.schemaVersion!==1||!Array.isArray(backup.attempts)||!Array.isArray(backup.custom))throw Error('Sauvegarde incompatible.');if(backup.custom.length)validatePack({schemaVersion:1,exercises:backup.custom});for(const a of backup.attempts){if(!['id','date','exerciseId','title','skill','response','reference','assessment','error','kind'].every(k=>typeof a[k]==='string')||!Number.isFinite(Date.parse(a.date))||!Number.isFinite(a.score)||a.score<0||a.score>10||typeof a.assisted!=='boolean')throw Error('Tentative invalide.');}const map=new Map(state.attempts.map(a=>[a.id,a]));backup.attempts.forEach(a=>{if(!map.has(a.id))map.set(a.id,a);});state.attempts=[...map.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));state.custom=mergeExercises(state.custom,backup.custom);if(Array.isArray(backup.manualErrors)){const ids=new Set(state.manualErrors.map(m=>m.id));for(const m of backup.manualErrors)if(m&&typeof m.id==='string'&&!ids.has(m.id))state.manualErrors.push(m);}exercises=mergeExercises(exercises,state.custom);save();$('#restore-result').textContent='Sauvegarde fusionnée.';}catch(err){$('#restore-result').textContent=err.message;}};}
-home();
+// ================= Mode Leçon (mobile d'abord, inspiré des applis d'apprentissage) =================
+if(typeof state.xp!=='number') state.xp=0;
+const CONF_SHORT=['Je ne sais pas','Je pense','Assez sûr','Certain'];
+function activeDays(){const d=new Set(state.attempts.filter(a=>a.mode==='lesson').map(a=>a.date.slice(0,10)));const today=new Date();let week=0;for(let i=0;i<7;i++){const k=new Date(today-i*86400000).toISOString().slice(0,10);if(d.has(k))week++;}return week;}
+function vibrate(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch{}}
+function lessonHome(){
+ document.body.classList.add('lesson-mode');
+ const modules=[...new Set(exercises.map(q=>q.module))];
+ const toRedo=errorExercises(exercises,state.attempts).length;
+ app.innerHTML=`<div class="lhome">
+  <div class="lstats"><div><b>${state.xp}</b><span>XP</span></div><div><b>${activeDays()}/7</b><span>jours actifs</span></div><div><b>${toRedo}</b><span>à revoir</span></div></div>
+  <button class="lhero" id="go5"><span class="lhero-t">Leçon rapide</span><span class="lhero-s">5 questions · environ 3 min</span></button>
+  <div class="lrow"><button class="lpill" id="go10">10 questions</button><button class="lpill" id="goerr" ${toRedo?'':'disabled'}>Revoir mes erreurs</button></div>
+  <h2 class="lh2">Choisir un thème</h2>
+  <div class="lchips">${modules.map(m=>`<button class="lchip" data-m="${esc(m)}">${esc(m)}<small>${exercises.filter(q=>q.module===m).length}</small></button>`).join('')}</div>
+  <p class="lnote">Les XP récompensent l'effort. Ils ne mesurent pas la maîtrise : celle-ci se vérifie à distance, sans aide.</p></div>`;
+ $('#go5').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,5));
+ $('#go10').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,10));
+ $('#goerr').onclick=()=>startLesson(errorExercises(exercises,state.attempts).slice(0,10));
+ app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>startLesson(orderExercises(exercises.filter(q=>q.module===b.dataset.m),state.attempts).slice(0,5)));
+}
+function startLesson(list){
+ const items=list.filter(q=>q.options&&q.options.length);
+ if(!items.length) return lessonHome();
+ const run={items,i:0,results:[],xp:0};
+ lessonStep(run);
+}
+function lessonStep(run){
+ const q=run.items[run.i]; const start=Date.now();
+ let choice=null, conf=null;
+ const opts=seededPick(q.options.map((t,k)=>({t,k})),q.options.length,Date.now()%100000+run.i);
+ const pct=Math.round(run.i/run.items.length*100);
+ app.innerHTML=`<div class="lesson">
+  <div class="ltop"><button class="lclose" id="quit" aria-label="Quitter la leçon">✕</button><div class="lbar"><div style="width:${pct}%"></div></div><span class="lxp">${run.xp} XP</span></div>
+  <p class="ltag">${esc(q.module)} · niveau ${q.level}</p>
+  <h1 class="lq">${esc(q.prompt)}</h1>
+  ${q.code?`<pre class="lcode">${esc(q.code)}</pre>`:''}
+  <div class="lopts">${opts.map((o,n)=>`<button class="lopt" data-k="${o.k}"><span class="lkey">${'ABCD'[n]}</span><span>${esc(o.t)}</span></button>`).join('')}</div>
+  <p class="lconf-l">Ta confiance</p>
+  <div class="lconf">${CONF_SHORT.map((c,n)=>`<button class="lcf" data-c="${n}">${c}</button>`).join('')}</div>
+  <div class="lfoot"><button class="lcheck" id="check" disabled>Vérifier</button></div>
+  <div class="lsheet" id="sheet" aria-live="polite"></div></div>`;
+ const ready=()=>{$('#check').disabled=!(choice!==null&&conf!==null);};
+ app.querySelectorAll('.lopt').forEach(b=>b.onclick=()=>{app.querySelectorAll('.lopt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');choice=Number(b.dataset.k);vibrate(8);ready();});
+ app.querySelectorAll('.lcf').forEach(b=>b.onclick=()=>{app.querySelectorAll('.lcf').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');conf=Number(b.dataset.c);ready();});
+ $('#quit').onclick=()=>{if(run.results.length===0||confirm('Quitter la leçon ? Tes réponses déjà données sont enregistrées.'))lessonHome();};
+ $('#check').onclick=()=>{
+  const ok=choice===q.answer;
+  const attempt={id:newId(),date:new Date().toISOString(),exerciseId:q.id,version:q.version,title:q.title,skill:q.skill,kind:'mcq',mode:'lesson',response:q.options[choice],reference:q.reference,assisted:false,confidence:conf,lucky:false,seconds:Math.round((Date.now()-start)/1000),score:ok?10:0,assessment:'QCM automatique',error:ok?'Réponse exacte':'Erreur technique'};
+  state.attempts.push(attempt);
+  const gain=ok?(conf>=2?15:10):0; run.xp+=gain; state.xp+=gain; save();
+  run.results.push({q,ok,conf,attempt});
+  app.querySelectorAll('.lopt,.lcf').forEach(b=>b.disabled=true);
+  app.querySelectorAll('.lopt').forEach(b=>{const k=Number(b.dataset.k);if(k===q.answer)b.classList.add('good');else if(k===choice)b.classList.add('bad');});
+  vibrate(ok?20:[30,40,30]);
+  const sure=!ok&&conf>=2;
+  $('#check').parentElement.remove();
+  const sheet=$('#sheet');
+  sheet.className='lsheet open '+(ok?'ok':'ko');
+  sheet.innerHTML=`<p class="lverdict">${ok?'Correct !':'Pas tout à fait'}${ok?` <span>+${gain} XP</span>`:''}</p>
+   ${sure?'<p class="lwarn">Erreur commise avec assurance : elle passe en tête de ton carnet.</p>':''}
+   ${!ok?`<p class="lanswer"><b>Réponse attendue :</b> ${esc(q.options[q.answer])}</p>`:''}
+   <details class="lexp" ${ok?'':'open'}><summary>Explication</summary><p>${esc(q.reference)}</p></details>
+   ${ok?'<label class="llucky"><input type="checkbox" id="lucky"> J’ai trouvé un peu par hasard</label>':''}
+   <button class="lnext" id="next">${run.i+1<run.items.length?'Continuer':'Voir mon bilan'}</button>`;
+  if($('#lucky')) $('#lucky').onchange=e=>{attempt.lucky=e.target.checked;if(e.target.checked){state.xp-=gain;run.xp-=gain;}else{state.xp+=gain;run.xp+=gain;}save();};
+  $('#next').onclick=()=>{run.i++;run.i<run.items.length?lessonStep(run):lessonEnd(run);};
+ };
+}
+function lessonEnd(run){
+ const good=run.results.filter(r=>r.ok&&!r.attempt.lucky).length, n=run.results.length;
+ const sure=run.results.filter(r=>!r.ok&&r.conf>=2).length;
+ const wrong=run.results.filter(r=>!r.ok||r.attempt.lucky);
+ app.innerHTML=`<div class="lesson lend">
+  <div class="lring" style="--p:${Math.round(good/n*100)}"><b>${good}/${n}</b><span>réussies</span></div>
+  <h1>${good===n?'Leçon parfaite !':good>=n/2?'Bien joué.':'Bonne séance d’entraînement.'}</h1>
+  <div class="lstats"><div><b>+${run.xp}</b><span>XP</span></div><div><b>${sure}</b><span>erreurs avec assurance</span></div><div><b>${wrong.length}</b><span>à revoir</span></div></div>
+  ${wrong.length?`<h2 class="lh2">À revoir</h2>${wrong.map(r=>`<details class="lrev"><summary>${esc(r.q.title)}</summary><p>${esc(r.q.reference)}</p></details>`).join('')}`:''}
+  <button class="lhero" id="again"><span class="lhero-t">Nouvelle leçon</span><span class="lhero-s">5 questions</span></button>
+  <div class="lrow">${wrong.length?'<button class="lpill" id="redo">Refaire mes erreurs</button>':''}<button class="lpill" id="back">Accueil</button></div></div>`;
+ $('#again').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,5));
+ if($('#redo')) $('#redo').onclick=()=>startLesson(wrong.map(r=>r.q));
+ $('#back').onclick=lessonHome;
+}
+
+if(window.matchMedia('(max-width: 800px)').matches) lessonHome(); else home();
