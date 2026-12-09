@@ -5,8 +5,8 @@
 html[data-theme=light]{color:#1b2530;background:#f5f7fa}
 html[data-theme=light] aside{background:#eaeff5;border-color:#cfd8e3}
 html[data-theme=light] .brand{color:#0b7357}html[data-theme=light] .brand span{color:#1b2530}
-html[data-theme=light] button{background:#e1e8f0;color:#1b2530;border-color:#b5c3d3}
-html[data-theme=light] button:hover,html[data-theme=light] button.active{background:#d2e7e0;border-color:#0b7357}
+html[data-theme=light] button:not([class^="l"]){background:#e1e8f0;color:#1b2530;border-color:#b5c3d3}
+html[data-theme=light] button:not([class^="l"]):hover,html[data-theme=light] button.active{background:#d2e7e0;border-color:#0b7357}
 html[data-theme=light] .accent{background:#0b7357;color:#fff;border-color:#0b7357}
 html[data-theme=light] header{border-color:#cfd8e3}html[data-theme=light] header span{color:#566577}
 html[data-theme=light] .muted,html[data-theme=light] footer{color:#566577}
@@ -31,6 +31,55 @@ html[data-theme=light] .bits .on{background:#0b7357;color:#fff}
  .grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
  .card .big{font-size:28px}
 }
+/* ================= Mode Leçon ================= */
+:root{--g:#0b7357;--g2:#12a37b;--ok:#1f9d55;--okbg:#e3f6ea;--ko:#d64545;--kobg:#fdeaea;--ink:#1b2530;--soft:#566577;--line:#d6dee8;--card:#fff;--bg2:#f5f7fa}
+html:not([data-theme=light]) {--ink:#e6eef7;--soft:#9eafc5;--line:#34475f;--card:#142237;--bg2:#0c1421;--okbg:#103a28;--kobg:#3d1717}
+.lhome,.lesson{max-width:620px;margin:0 auto;color:var(--ink)}
+.lstats{display:flex;gap:10px;margin:14px 0}.lstats div{flex:1;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.lstats b{display:block;font-size:24px;color:var(--g2)}.lstats span{font-size:13px;color:var(--soft)}
+.lhero{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--g);color:#fff;border:0;border-bottom:5px solid #075a44;border-radius:20px;padding:22px;margin:8px 0;transition:transform .08s}
+.lhero:active{transform:translateY(3px);border-bottom-width:2px}.lhero-t{font-size:22px;font-weight:800}.lhero-s{opacity:.9;font-size:14px}
+.lrow{display:flex;gap:10px;margin:10px 0}.lpill{flex:1;border-radius:14px;border:2px solid var(--line);border-bottom-width:4px;background:var(--card);color:var(--ink);padding:13px;font-weight:700}
+.lpill:active{transform:translateY(2px);border-bottom-width:2px}
+.lh2{font-size:18px;margin:22px 0 10px}
+.lchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lchip{display:flex;justify-content:space-between;align-items:center;border-radius:14px;border:2px solid var(--line);border-bottom-width:4px;background:var(--card);color:var(--ink);padding:14px;font-weight:700;text-align:left}
+.lchip small{background:var(--bg2);border-radius:10px;padding:2px 8px;color:var(--soft)}
+.lnote{font-size:13px;color:var(--soft);margin-top:18px}
+.ltop{display:flex;align-items:center;gap:12px;margin:6px 0 16px}.lclose{background:none;border:0;font-size:22px;color:var(--soft);padding:6px}
+.lbar{flex:1;height:16px;background:var(--line);border-radius:10px;overflow:hidden}.lbar div{height:100%;background:var(--g2);border-radius:10px;transition:width .4s ease}
+.lxp{font-weight:800;color:var(--g2);font-size:14px;white-space:nowrap}
+.ltag{color:var(--soft);font-size:13px;text-transform:uppercase;letter-spacing:1px;margin:0}
+.lq{font-size:clamp(19px,5vw,24px);letter-spacing:0;line-height:1.35;margin:8px 0 16px}
+.lcode{font-size:13px;padding:14px;border-radius:12px}
+.lopts{display:grid;gap:10px}
+.lopt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);border-bottom-width:4px;border-radius:16px;padding:14px;min-height:56px;line-height:1.4;transition:transform .08s,border-color .15s,background .15s}
+.lopt:active:not(:disabled){transform:translateY(2px);border-bottom-width:2px}
+.lkey{flex-shrink:0;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--soft)}
+.lopt.sel{border-color:#3b82f6;background:color-mix(in srgb,#3b82f6 10%,var(--card))}.lopt.sel .lkey{border-color:#3b82f6;color:#3b82f6}
+.lopt.good{border-color:var(--ok);background:var(--okbg)}.lopt.good .lkey{background:var(--ok);border-color:var(--ok);color:#fff}
+.lopt.bad{border-color:var(--ko);background:var(--kobg)}.lopt.bad .lkey{background:var(--ko);border-color:var(--ko);color:#fff}
+.lopt:disabled{cursor:default;opacity:1}
+.lconf-l{margin:18px 0 8px;font-weight:700;font-size:14px;color:var(--soft)}
+.lconf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.lcf{border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px 4px;font-size:13px;font-weight:700}
+.lcf.sel{border-color:var(--g2);background:color-mix(in srgb,var(--g2) 14%,var(--card))}
+.lfoot{position:sticky;bottom:0;padding:14px 0 10px;background:linear-gradient(transparent,var(--bg2) 30%);margin-top:10px}
+.lcheck,.lnext{width:100%;border:0;border-bottom:5px solid #075a44;border-radius:16px;background:var(--g2);color:#fff;font-size:18px;font-weight:800;padding:16px}
+.lcheck:disabled{background:var(--line);border-bottom-color:var(--line);color:var(--soft)}
+.lsheet{position:fixed;left:0;right:0;bottom:0;transform:translateY(110%);transition:transform .25s ease;padding:18px 20px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);z-index:20;max-height:70vh;overflow:auto}
+.lsheet.open{transform:none}.lsheet.ok{background:var(--okbg)}.lsheet.ko{background:var(--kobg)}
+.lsheet .lnext{margin-top:12px}.lsheet.ko .lnext{background:var(--ko);border-bottom-color:#9e2c2c}
+.lverdict{font-size:22px;font-weight:800;margin:0 0 8px;color:var(--ok)}.ko .lverdict{color:var(--ko)}.lverdict span{font-size:15px;margin-left:8px}
+.lwarn{font-weight:700;color:var(--ko)}.lanswer{margin:6px 0}.lexp summary,.lrev summary{font-weight:700;cursor:pointer}
+.llucky{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}
+.lend{text-align:center}.lend h1{font-size:26px;margin:14px 0}
+.lring{--p:0;width:150px;height:150px;margin:20px auto 0;border-radius:50%;display:grid;place-content:center;background:conic-gradient(var(--g2) calc(var(--p)*1%),var(--line) 0)}
+.lring b,.lring span{background:var(--bg2)}.lring b{font-size:34px;width:118px;border-radius:60px 60px 0 0;padding-top:24px}.lring span{width:118px;border-radius:0 0 60px 60px;padding-bottom:26px;color:var(--soft);font-size:14px}
+.lrev{text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+body.lesson-mode main>header{display:none}
+@media(max-width:800px){body.lesson-mode main{padding:10px 14px 0}}
+@media(prefers-reduced-motion:reduce){.lsheet,.lbar div,.lopt,.lhero{transition:none}}
 </style></head><body><aside><a class="brand" href="#">EA<span>Engineering <br>Academy</span></a><p class="muted">Préparation DDS-Web</p><nav id="nav"></nav><footer>Apprendre · Expliquer · Appliquer<br>Progression enregistrée sur ce navigateur.</footer></aside><main><header><span>TON ATELIER D’INGÉNIERIE</span><button id="theme">Mode clair</button><button id="export">Exporter JSON</button><button id="markdown">Bilan Markdown</button></header><div id="notice" role="status"></div><section id="app"></section></main><script>const intervals = [1,3,7,14,30];
 function validatePack(pack) {
   if (pack.schemaVersion !== 1 || !Array.isArray(pack.exercises) || !pack.exercises.length) throw Error('Format attendu : schemaVersion 1 et exercises non vide.');
@@ -135,8 +184,8 @@ $('#markdown').onclick=()=>{
  download('academy-bilan.md','# Bilan Engineering Academy\n\n'+new Date().toLocaleDateString('fr-FR')+'\n\n'+attempts+'\n## Carnet d’erreurs\n\n'+(notebook||'Aucune erreur enregistrée.')+'\n\n## Révisions\n\n'+reviews,'text/markdown');
 };
 
-const pages={'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
-for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];render();};$('#nav').append(b);}
+const pages={'Leçon':lessonHome,'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
+for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];document.body.classList.remove('lesson-mode');render();};$('#nav').append(b);}
 
 function home(){
  const skills=[...new Set(exercises.map(q=>q.skill))];
@@ -312,5 +361,90 @@ function complexity(){app.innerHTML='<h1>Complexity Master</h1><p>Comparer des f
 function imports(){app.innerHTML='<h1>Faire évoluer ton atelier</h1><div class="card"><h2>Importer des exercices JSON</h2><p>Les versions supérieures remplacent le contenu du même identifiant. Les tentatives précédentes conservent leur réponse et leur correction.</p><input type="file" id="pack" accept=".json,application/json"><p id="import-result" role="status"></p></div><div class="card"><h2>Restaurer une sauvegarde</h2><p>Fusionne les tentatives et le carnet d’erreurs par identifiant avec l’historique présent.</p><input type="file" id="backup" accept=".json,application/json"><p id="restore-result" role="status"></p></div>';
 $('#pack').onchange=async e=>{try{const pack=validatePack(JSON.parse(await e.target.files[0].text()));state.custom=mergeExercises(state.custom,pack.exercises);exercises=mergeExercises(exercises,pack.exercises);save();$('#import-result').textContent=`${pack.exercises.length} exercices traités.`;}catch(err){$('#import-result').textContent=err.message;}};
 $('#backup').onchange=async e=>{try{const backup=JSON.parse(await e.target.files[0].text());if(backup.schemaVersion!==1||!Array.isArray(backup.attempts)||!Array.isArray(backup.custom))throw Error('Sauvegarde incompatible.');if(backup.custom.length)validatePack({schemaVersion:1,exercises:backup.custom});for(const a of backup.attempts){if(!['id','date','exerciseId','title','skill','response','reference','assessment','error','kind'].every(k=>typeof a[k]==='string')||!Number.isFinite(Date.parse(a.date))||!Number.isFinite(a.score)||a.score<0||a.score>10||typeof a.assisted!=='boolean')throw Error('Tentative invalide.');}const map=new Map(state.attempts.map(a=>[a.id,a]));backup.attempts.forEach(a=>{if(!map.has(a.id))map.set(a.id,a);});state.attempts=[...map.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));state.custom=mergeExercises(state.custom,backup.custom);if(Array.isArray(backup.manualErrors)){const ids=new Set(state.manualErrors.map(m=>m.id));for(const m of backup.manualErrors)if(m&&typeof m.id==='string'&&!ids.has(m.id))state.manualErrors.push(m);}exercises=mergeExercises(exercises,state.custom);save();$('#restore-result').textContent='Sauvegarde fusionnée.';}catch(err){$('#restore-result').textContent=err.message;}};}
-home();
+// ================= Mode Leçon (mobile d'abord, inspiré des applis d'apprentissage) =================
+if(typeof state.xp!=='number') state.xp=0;
+const CONF_SHORT=['Je ne sais pas','Je pense','Assez sûr','Certain'];
+function activeDays(){const d=new Set(state.attempts.filter(a=>a.mode==='lesson').map(a=>a.date.slice(0,10)));const today=new Date();let week=0;for(let i=0;i<7;i++){const k=new Date(today-i*86400000).toISOString().slice(0,10);if(d.has(k))week++;}return week;}
+function vibrate(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch{}}
+function lessonHome(){
+ document.body.classList.add('lesson-mode');
+ const modules=[...new Set(exercises.map(q=>q.module))];
+ const toRedo=errorExercises(exercises,state.attempts).length;
+ app.innerHTML=`<div class="lhome">
+  <div class="lstats"><div><b>${state.xp}</b><span>XP</span></div><div><b>${activeDays()}/7</b><span>jours actifs</span></div><div><b>${toRedo}</b><span>à revoir</span></div></div>
+  <button class="lhero" id="go5"><span class="lhero-t">Leçon rapide</span><span class="lhero-s">5 questions · environ 3 min</span></button>
+  <div class="lrow"><button class="lpill" id="go10">10 questions</button><button class="lpill" id="goerr" ${toRedo?'':'disabled'}>Revoir mes erreurs</button></div>
+  <h2 class="lh2">Choisir un thème</h2>
+  <div class="lchips">${modules.map(m=>`<button class="lchip" data-m="${esc(m)}">${esc(m)}<small>${exercises.filter(q=>q.module===m).length}</small></button>`).join('')}</div>
+  <p class="lnote">Les XP récompensent l'effort. Ils ne mesurent pas la maîtrise : celle-ci se vérifie à distance, sans aide.</p></div>`;
+ $('#go5').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,5));
+ $('#go10').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,10));
+ $('#goerr').onclick=()=>startLesson(errorExercises(exercises,state.attempts).slice(0,10));
+ app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>startLesson(orderExercises(exercises.filter(q=>q.module===b.dataset.m),state.attempts).slice(0,5)));
+}
+function startLesson(list){
+ const items=list.filter(q=>q.options&&q.options.length);
+ if(!items.length) return lessonHome();
+ const run={items,i:0,results:[],xp:0};
+ lessonStep(run);
+}
+function lessonStep(run){
+ const q=run.items[run.i]; const start=Date.now();
+ let choice=null, conf=null;
+ const opts=seededPick(q.options.map((t,k)=>({t,k})),q.options.length,Date.now()%100000+run.i);
+ const pct=Math.round(run.i/run.items.length*100);
+ app.innerHTML=`<div class="lesson">
+  <div class="ltop"><button class="lclose" id="quit" aria-label="Quitter la leçon">✕</button><div class="lbar"><div style="width:${pct}%"></div></div><span class="lxp">${run.xp} XP</span></div>
+  <p class="ltag">${esc(q.module)} · niveau ${q.level}</p>
+  <h1 class="lq">${esc(q.prompt)}</h1>
+  ${q.code?`<pre class="lcode">${esc(q.code)}</pre>`:''}
+  <div class="lopts">${opts.map((o,n)=>`<button class="lopt" data-k="${o.k}"><span class="lkey">${'ABCD'[n]}</span><span>${esc(o.t)}</span></button>`).join('')}</div>
+  <p class="lconf-l">Ta confiance</p>
+  <div class="lconf">${CONF_SHORT.map((c,n)=>`<button class="lcf" data-c="${n}">${c}</button>`).join('')}</div>
+  <div class="lfoot"><button class="lcheck" id="check" disabled>Vérifier</button></div>
+  <div class="lsheet" id="sheet" aria-live="polite"></div></div>`;
+ const ready=()=>{$('#check').disabled=!(choice!==null&&conf!==null);};
+ app.querySelectorAll('.lopt').forEach(b=>b.onclick=()=>{app.querySelectorAll('.lopt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');choice=Number(b.dataset.k);vibrate(8);ready();});
+ app.querySelectorAll('.lcf').forEach(b=>b.onclick=()=>{app.querySelectorAll('.lcf').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');conf=Number(b.dataset.c);ready();});
+ $('#quit').onclick=()=>{if(run.results.length===0||confirm('Quitter la leçon ? Tes réponses déjà données sont enregistrées.'))lessonHome();};
+ $('#check').onclick=()=>{
+  const ok=choice===q.answer;
+  const attempt={id:newId(),date:new Date().toISOString(),exerciseId:q.id,version:q.version,title:q.title,skill:q.skill,kind:'mcq',mode:'lesson',response:q.options[choice],reference:q.reference,assisted:false,confidence:conf,lucky:false,seconds:Math.round((Date.now()-start)/1000),score:ok?10:0,assessment:'QCM automatique',error:ok?'Réponse exacte':'Erreur technique'};
+  state.attempts.push(attempt);
+  const gain=ok?(conf>=2?15:10):0; run.xp+=gain; state.xp+=gain; save();
+  run.results.push({q,ok,conf,attempt});
+  app.querySelectorAll('.lopt,.lcf').forEach(b=>b.disabled=true);
+  app.querySelectorAll('.lopt').forEach(b=>{const k=Number(b.dataset.k);if(k===q.answer)b.classList.add('good');else if(k===choice)b.classList.add('bad');});
+  vibrate(ok?20:[30,40,30]);
+  const sure=!ok&&conf>=2;
+  $('#check').parentElement.remove();
+  const sheet=$('#sheet');
+  sheet.className='lsheet open '+(ok?'ok':'ko');
+  sheet.innerHTML=`<p class="lverdict">${ok?'Correct !':'Pas tout à fait'}${ok?` <span>+${gain} XP</span>`:''}</p>
+   ${sure?'<p class="lwarn">Erreur commise avec assurance : elle passe en tête de ton carnet.</p>':''}
+   ${!ok?`<p class="lanswer"><b>Réponse attendue :</b> ${esc(q.options[q.answer])}</p>`:''}
+   <details class="lexp" ${ok?'':'open'}><summary>Explication</summary><p>${esc(q.reference)}</p></details>
+   ${ok?'<label class="llucky"><input type="checkbox" id="lucky"> J’ai trouvé un peu par hasard</label>':''}
+   <button class="lnext" id="next">${run.i+1<run.items.length?'Continuer':'Voir mon bilan'}</button>`;
+  if($('#lucky')) $('#lucky').onchange=e=>{attempt.lucky=e.target.checked;if(e.target.checked){state.xp-=gain;run.xp-=gain;}else{state.xp+=gain;run.xp+=gain;}save();};
+  $('#next').onclick=()=>{run.i++;run.i<run.items.length?lessonStep(run):lessonEnd(run);};
+ };
+}
+function lessonEnd(run){
+ const good=run.results.filter(r=>r.ok&&!r.attempt.lucky).length, n=run.results.length;
+ const sure=run.results.filter(r=>!r.ok&&r.conf>=2).length;
+ const wrong=run.results.filter(r=>!r.ok||r.attempt.lucky);
+ app.innerHTML=`<div class="lesson lend">
+  <div class="lring" style="--p:${Math.round(good/n*100)}"><b>${good}/${n}</b><span>réussies</span></div>
+  <h1>${good===n?'Leçon parfaite !':good>=n/2?'Bien joué.':'Bonne séance d’entraînement.'}</h1>
+  <div class="lstats"><div><b>+${run.xp}</b><span>XP</span></div><div><b>${sure}</b><span>erreurs avec assurance</span></div><div><b>${wrong.length}</b><span>à revoir</span></div></div>
+  ${wrong.length?`<h2 class="lh2">À revoir</h2>${wrong.map(r=>`<details class="lrev"><summary>${esc(r.q.title)}</summary><p>${esc(r.q.reference)}</p></details>`).join('')}`:''}
+  <button class="lhero" id="again"><span class="lhero-t">Nouvelle leçon</span><span class="lhero-s">5 questions</span></button>
+  <div class="lrow">${wrong.length?'<button class="lpill" id="redo">Refaire mes erreurs</button>':''}<button class="lpill" id="back">Accueil</button></div></div>`;
+ $('#again').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,5));
+ if($('#redo')) $('#redo').onclick=()=>startLesson(wrong.map(r=>r.q));
+ $('#back').onclick=lessonHome;
+}
+
+if(window.matchMedia('(max-width: 800px)').matches) lessonHome(); else home();
 </script><script>if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body></html>

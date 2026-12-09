@@ -69,3 +69,7 @@ Sur téléphone : ouvrir l'adresse, puis « Ajouter à l'écran d'accueil ». Fo
 La progression est stockée dans chaque navigateur : utiliser Exporter JSON / Restaurer pour passer d'un appareil à l'autre.
 
 Publier une mise à jour : `git add -A && git commit -m "…" && git push && git subtree push --prefix dist origin gh-pages`. Changer `CACHE` dans `dist/sw.js` quand des fichiers sont ajoutés.
+
+### 09/12/2026 — Mode Leçon (mobile d'abord)
+
+Écran d'accueil par défaut sur téléphone. Leçon de 5 ou 10 questions, par thème ou sur ses erreurs ; barre de progression ; grandes cartes de réponse tactiles ; confiance en un geste ; panneau de correction (vert / rouge) avec réponse attendue et explication ; vibration légère sur Android ; bilan de fin (anneau de score, XP, erreurs avec assurance, notions à revoir). Les XP récompensent l'effort et sont distincts de la maîtrise. Testé en émulation iPhone 13 et Pixel 7, thèmes clair et sombre, leçon complète, aucune erreur JavaScript.
