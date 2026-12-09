@@ -1,0 +1,207 @@
+import {validatePack,mergeExercises,progress,orderExercises,decode16,bitResult,CONFIDENCE,isSettled,confidenceCase,errorNotebook,errorExercises,seededPick} from './engine.js';
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='engineering-academy-v1', THEME_KEY='engineering-academy-theme';
+let state={schemaVersion:1,attempts:[],custom:[],manualErrors:[]}, writable=true;
+try {const saved=localStorage.getItem(KEY);if(saved){const parsed=JSON.parse(saved);if(parsed.schemaVersion!==1||!Array.isArray(parsed.attempts)||!Array.isArray(parsed.custom))throw Error('Sauvegarde incompatible');state=parsed;}}catch(e){writable=false;$('#notice').textContent='Sauvegarde illisible ou stockage inaccessible. Exportez votre travail avant de quitter. Les données existantes sont conservées.';}
+if(!Array.isArray(state.manualErrors)) state.manualErrors=[];   // champ ajouté en V2, absent des anciennes sauvegardes
+function save(){try{if(!writable)throw Error();localStorage.setItem(KEY,JSON.stringify(state));}catch{$('#notice').textContent='Sauvegarde locale indisponible. Exportez votre travail avant de fermer.';}}
+function newId(){return (crypto.randomUUID?crypto.randomUUID():Date.now().toString(16)+Math.random().toString(16).slice(2));}
+let exercises=[];
+try{const response=await fetch('exercises.json');if(!response.ok)throw Error();exercises=mergeExercises(validatePack(await response.json()).exercises,state.custom);}catch{$('#notice').textContent='Impossible de charger les exercices. Lancez le serveur indiqué dans README.md.';}
+const app=$('#app');
+let queue=[];   // file de révision (ex. « refaire mes erreurs ») ; vide = ordre normal
+
+// --- Thème clair / sombre ---
+function applyTheme(t){document.documentElement.dataset.theme=t;$('#theme').textContent=t==='light'?'Mode sombre':'Mode clair';}
+let theme='dark';try{theme=localStorage.getItem(THEME_KEY)||'dark';}catch{}
+applyTheme(theme);
+$('#theme').onclick=()=>{theme=theme==='light'?'dark':'light';applyTheme(theme);try{localStorage.setItem(THEME_KEY,theme);}catch{}};
+
+function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('#export').onclick=()=>download('academy-backup.json',JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2),'application/json');
+function confText(a){return Number.isInteger(a.confidence)?CONFIDENCE[a.confidence]:'non indiquée';}
+$('#markdown').onclick=()=>{
+ const attempts=state.attempts.map(a=>`## ${a.title}\n\n- Date — ${a.date}\n- Compétence — ${a.skill}\n- Mode — ${a.mode||a.kind}\n- Résultat — ${a.score}/10 (${a.assessment})\n- Assistance — ${a.assisted?'oui':'non'}\n- Confiance — ${confText(a)}${a.lucky?' (trouvé par hasard)':''}\n- Diagnostic — ${confidenceCase(a)||'—'}\n- Erreur — ${a.error}\n- Durée — ${a.seconds} s\n\nRéponse\n\n${a.response}\n\nCorrection\n\n${a.reference}\n`).join('\n');
+ const notebook=errorNotebook(state.attempts,state.manualErrors).map(e=>`- [${e.origin}] ${e.skill} — ${e.title} — confiance : ${confText(e)}${e.lucky?' — trouvé par hasard':''}`).join('\n');
+ const reviews=[...new Set(exercises.map(q=>q.skill))].map(s=>{const p=progress(state.attempts,s);return `- ${s} — ${p.status} — ${p.due?new Date(p.due).toLocaleDateString('fr-FR'):'à découvrir'}`;}).join('\n');
+ download('academy-bilan.md','# Bilan Engineering Academy\n\n'+new Date().toLocaleDateString('fr-FR')+'\n\n'+attempts+'\n## Carnet d’erreurs\n\n'+(notebook||'Aucune erreur enregistrée.')+'\n\n## Révisions\n\n'+reviews,'text/markdown');
+};
+
+const pages={'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
+for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];render();};$('#nav').append(b);}
+
+function home(){
+ const skills=[...new Set(exercises.map(q=>q.skill))];
+ const due=skills.filter(s=>{const p=progress(state.attempts,s);return p.due&&p.due<=Date.now();}).length;
+ const sure=state.attempts.filter(a=>confidenceCase(a)==='Erreur avec assurance').length;
+ const toRedo=errorExercises(exercises,state.attempts).length;
+ app.innerHTML=`<h1>Construire ton raisonnement.</h1><p class="muted">Des défis courts pour comprendre, justifier et préparer ton stage DDS-Web.</p>
+ <div class="grid"><div class="card"><div class="big">${exercises.length}</div>exercices disponibles</div><div class="card"><div class="big">${due}</div>compétences à réviser</div><div class="card"><div class="big">${toRedo}</div>exercices à refaire</div><div class="card"><div class="big">${sure}</div>erreurs commises avec assurance</div></div>
+ <div class="card"><span class="tag">SESSION PERSONNALISÉE</span><h2>Une question. Ton raisonnement.</h2><p>Les révisions échues passent en premier, puis les notions nouvelles. Tu indiques ta confiance avant de voir la correction.</p><div class="row"><button class="accent" id="start">Commencer un défi</button><button id="redo" ${toRedo?'':'disabled'}>Refaire mes erreurs (${toRedo})</button><button id="go-exam">Mode examen</button></div></div>
+ <h2>Ton parcours</h2><div class="grid">${[...new Set(exercises.map(q=>q.module))].map(m=>`<div class="card"><h2>${esc(m)}</h2><p>${exercises.filter(q=>q.module===m).length} exercices</p><button data-module="${esc(m)}">Explorer</button></div>`).join('')}</div>`;
+ $('#start').onclick=()=>question(orderExercises(exercises,state.attempts)[0]);
+ $('#redo').onclick=()=>{queue=errorExercises(exercises,state.attempts).map(q=>q.id);question(nextFromQueue());};
+ $('#go-exam').onclick=exam;
+ app.querySelectorAll('[data-module]').forEach(b=>b.onclick=()=>catalog(b.dataset.module));
+}
+function nextFromQueue(){while(queue.length){const q=exercises.find(x=>x.id===queue.shift());if(q)return q;}return null;}
+
+function catalog(module=''){app.innerHTML='<h1>Exercices</h1><p class="muted">Lecture, correction et justification. Les choix des QCM sont mélangés à chaque ouverture.</p><div class="row"><label>Module <select id="filter"><option value="">Tous les modules</option>'+[...new Set(exercises.map(q=>q.module))].map(m=>`<option ${m===module?'selected':''}>${esc(m)}</option>`).join('')+'</select></label><label>Niveau <select id="level"><option value="">Tous</option><option>1</option><option>2</option><option>3</option></select></label></div><div id="list" class="grid"></div>';function list(){const filtered=exercises.filter(q=>(!$('#filter').value||q.module===$('#filter').value)&&(!$('#level').value||q.level===Number($('#level').value)));$('#list').innerHTML='';for(const q of orderExercises(filtered,state.attempts)){const card=document.createElement('div');card.className='card';card.innerHTML=`<span class="tag">${esc(q.module)} · niveau ${q.level}</span><h2>${esc(q.title)}</h2><p>${esc(progress(state.attempts,q.skill).status)}</p><button>Ouvrir</button>`;card.querySelector('button').onclick=()=>question(q);$('#list').append(card);}}$('#filter').onchange=list;$('#level').onchange=list;list();}
+
+function confidenceField(){return `<label>Ta confiance, avant de voir la correction<select id="confidence" required><option value="">— choisir —</option>${CONFIDENCE.map((c,i)=>`<option value="${i}">${c}</option>`).join('')}</select></label>`;}
+function diagnostic(a){const c=confidenceCase(a);if(!c)return '';const note={'Erreur avec assurance':'⚠ Erreur commise avec assurance : c’est le type d’erreur le plus dangereux. Elle passe en tête du carnet.','Erreur reconnue':'Tu savais que tu hésitais : bonne lucidité. À revoir.','Juste mais hésitant':'Juste, mais pas encore solide : la révision reviendra vite.','Juste et sûr':'Juste et sûr.'}[c];return `<p class="${c==='Erreur avec assurance'?'warn':''}"><strong>${c}</strong> — ${note}</p>`;}
+
+function question(q, mode = 'mcq') {
+  if (!q) { app.innerHTML='<h1>Session terminée</h1><p>Plus aucun exercice dans cette file. Bravo — reviens au tableau de bord.</p>'; return; }
+  if (mode === 'mcq' && !q.options) mode = 'recall';
+  const start = Date.now();
+  const isQuiz = mode === 'mcq';
+  const isRecall = mode === 'recall';
+  const options = (q.options || []).map((text, index) => ({text, index}));
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  let input = '<label>Ta réponse ou ta correction<textarea required id="response"></textarea></label>';
+  if (isRecall) input = '<p>Réponds à voix haute ou mentalement, en expliquant ton raisonnement.</p><label class="check"><input required type="checkbox"> J’ai formulé ma réponse avant de voir la correction</label>';
+  if (isQuiz) input = '<fieldset><legend>Choisis la réponse la plus juste parmi ces propositions</legend>' + options.map(o => `<label class="option"><input required type="radio" name="choice" value="${o.index}">${esc(o.text)}</label>`).join('') + '</fieldset>';
+  app.innerHTML = `
+    <p class="tag">${esc(q.module)} · ${esc(q.skill)} · niveau ${q.level}${queue.length?` · encore ${queue.length} dans la file`:''}</p>
+    <h1>${esc(q.title)}</h1>
+    <div class="row" aria-label="Mode d’entraînement">
+      <button data-mode="mcq" ${q.options ? '' : 'disabled'} class="${isQuiz ? 'active' : ''}">1 · QCM</button>
+      <button data-mode="recall" class="${isRecall ? 'active' : ''}">2 · Rappel sans choix</button>
+      <button data-mode="written" class="${mode === 'written' ? 'active' : ''}">Réponse écrite</button>
+    </div>
+    <div class="card"><p>${esc(q.prompt)}</p><p class="muted">${esc(q.hypothesis)}</p>
+      ${q.code ? `<pre>${esc(q.code)}</pre>` : ''}
+      <form id="answer">${input}
+        ${confidenceField()}
+        <label class="check"><input type="checkbox" id="assisted"> J’ai utilisé une aide, mes notes ou une correction vue juste avant</label>
+        <button class="accent">${isRecall ? 'Voir la correction' : 'Valider et voir la correction'}</button>
+      </form>
+    </div><div id="review"></div>`;
+  app.querySelectorAll('[data-mode]').forEach(button => {
+    button.onclick = () => question(q, button.dataset.mode);
+  });
+  $('#answer').onsubmit = event => {
+    event.preventDefault();
+    const choice = isQuiz ? Number(new FormData(event.target).get('choice')) : null;
+    const response = isQuiz ? q.options[choice] : isRecall ? 'Réponse formulée oralement ou mentalement, non enregistrée.' : $('#response').value.trim();
+    if (!response) return;
+    const attempt = {
+      id: newId(), date: new Date().toISOString(), exerciseId: q.id,
+      version: q.version, title: q.title, skill: q.skill,
+      kind: isQuiz ? 'mcq' : isRecall ? 'recall' : q.type === 'mcq' ? 'free' : q.type,
+      mode, response, reference: q.reference, assisted: $('#assisted').checked,
+      confidence: Number($('#confidence').value), lucky: false,
+      seconds: Math.round((Date.now() - start) / 1000),
+      score: isQuiz && choice === q.answer ? 10 : 0,
+      assessment: isQuiz ? 'QCM automatique' : 'À auto-évaluer',
+      error: isQuiz ? choice === q.answer ? 'Réponse exacte' : 'Erreur technique' : 'À préciser'
+    };
+    state.attempts.push(attempt);
+    save();
+    event.target.querySelectorAll('input,textarea,button,select').forEach(element => element.disabled = true);
+    const correct = isQuiz && choice === q.answer;
+    $('#review').innerHTML = `<div class="card"><h2>Correction expliquée</h2>
+      <p>${esc(q.reference)}</p><ul>${q.expected.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+      ${q.source ? `<p><a href="${esc(q.source)}" target="_blank" rel="noopener">Documentation de référence</a></p>` : ''}
+      ${isQuiz ? `<p>Résultat du QCM — ${attempt.score}/10</p>
+        ${correct ? '<label class="check"><input type="checkbox" id="lucky"> J’ai trouvé par hasard ou par élimination, sans vraiment savoir</label>' : ''}
+        <div id="diag">${diagnostic(attempt)}</div>` : `
+        <h2>Auto-évaluation guidée</h2>
+        <p>Compare ta réponse initiale aux critères. Une erreur fondamentale limite la note à 4/10.</p>
+        ${isRecall ? '<p>Le résultat du rappel repose sur ton auto-évaluation.</p>' : ''}
+        <div class="row">${[['Exactitude',4],['Compréhension',3],['Vocabulaire',2],['Clarté',1]].map(([label,max],i) => `<label>${label}<select id="score${i}">${Array.from({length:max+1},(_,n) => `<option>${n}</option>`).join('')}</select></label>`).join('')}</div>
+        <label>Nature de l’erreur<select id="error">${['Erreur de compréhension','Erreur technique','Erreur de vocabulaire','Erreur de raisonnement','Confusion entre deux concepts','Oubli d’un cas limite','Mauvaise justification','Réponse exacte'].map(s => `<option>${s}</option>`).join('')}</select></label>
+        <label class="check"><input id="fundamental" type="checkbox"> Erreur fondamentale</label>
+        <button id="rate">Enregistrer l’auto-évaluation</button><div id="diag"></div>`}
+      <p id="saved" role="status"></p>
+      <div class="row"><button id="retry">Refaire en QCM</button><button id="recall">Reprendre en rappel sans choix</button><button id="next">${queue.length?'Erreur suivante':'Défi suivant'}</button></div>
+      <p class="muted">Un rappel juste après la correction est un entraînement avec assistance. Vérifie à nouveau tes acquis plus tard.</p>
+    </div>`;
+    if ($('#lucky')) $('#lucky').onchange = e => { attempt.lucky = e.target.checked; save(); $('#diag').innerHTML = diagnostic(attempt); };
+    if ($('#rate')) $('#rate').onclick = () => {
+      attempt.score = [0,1,2,3].reduce((sum,i) => sum + Number($('#score'+i).value), 0);
+      if ($('#fundamental').checked) attempt.score = Math.min(attempt.score,4);
+      attempt.error = $('#error').value;
+      attempt.assessment = isRecall ? 'Rappel auto-évalué' : 'Auto-évaluation guidée';
+      save();
+      $('#rate').disabled = true;
+      $('#saved').textContent = 'Auto-évaluation enregistrée.';
+      $('#diag').innerHTML = diagnostic(attempt);
+    };
+    function retry(nextMode) {
+      question(q, nextMode);
+      $('#assisted').checked = true;
+      $('#assisted').disabled = true;
+    }
+    $('#retry').disabled = !q.options;
+    $('#retry').onclick = () => retry('mcq');
+    $('#recall').onclick = () => retry('recall');
+    $('#next').onclick = () => question(queue.length ? nextFromQueue() : orderExercises(exercises.filter(x => x.id !== q.id),state.attempts)[0], mode);
+  };
+}
+
+// --- Carnet d'erreurs ---
+function notebook(){
+ const entries=errorNotebook(state.attempts,state.manualErrors);
+ const toRedo=errorExercises(exercises,state.attempts);
+ app.innerHTML=`<h1>Carnet d’erreurs</h1><p class="muted">Les erreurs commises avec assurance apparaissent en premier. Un QCM réussi « par hasard » compte comme une erreur à revoir.</p>
+ <div class="row"><button class="accent" id="redo" ${toRedo.length?'':'disabled'}>Refaire les exercices encore ratés (${toRedo.length})</button></div>
+ <div class="card"><h2>Ajouter une erreur faite ailleurs</h2><p class="muted">Pendant une séance avec Claude, à l’oral avec ChatGPT, ou en codant.</p>
+ <form id="manual"><div class="row"><label>Notion <input id="m-skill" required placeholder="ex. dds-qos, lambdas"></label><label>Origine <select id="m-origin"><option>Claude</option><option>ChatGPT vocal</option><option>Code</option><option>Autre</option></select></label><label>Confiance au moment de l’erreur <select id="m-conf">${CONFIDENCE.map((c,i)=>`<option value="${i}">${c}</option>`).join('')}</select></label></div>
+ <label>Question<textarea id="m-q" required style="min-height:70px"></textarea></label><label>Ma réponse (fausse)<textarea id="m-r" required style="min-height:70px"></textarea></label><label>Correction<textarea id="m-c" required style="min-height:70px"></textarea></label><button>Ajouter au carnet</button></form></div>
+ <h2>${entries.length} erreur(s)</h2>
+ ${entries.map(e=>`<details class="card"><summary>${Number.isInteger(e.confidence)&&e.confidence>=2?'⚠ ':''}[${esc(e.origin)}] ${esc(e.skill)} — ${esc(e.title)} — ${new Date(e.date).toLocaleDateString('fr-FR')}</summary><p><strong>Confiance :</strong> ${esc(confText(e))}${e.lucky?' — trouvé par hasard':''}</p><p><strong>Ma réponse :</strong></p><pre>${esc(e.response)}</pre><p><strong>Correction :</strong> ${esc(e.reference)}</p>${e.origin!=='Academy'?`<button data-del="${esc(e.id)}">Retirer du carnet</button>`:''}</details>`).join('')}`;
+ $('#redo').onclick=()=>{queue=toRedo.map(q=>q.id);question(nextFromQueue());};
+ $('#manual').onsubmit=e=>{e.preventDefault();state.manualErrors.push({id:newId(),date:new Date().toISOString(),origin:$('#m-origin').value,skill:$('#m-skill').value.trim(),title:$('#m-q').value.trim().slice(0,80),question:$('#m-q').value.trim(),response:$('#m-r').value.trim(),reference:$('#m-c').value.trim(),confidence:Number($('#m-conf').value)});save();notebook();};
+ app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{state.manualErrors=state.manualErrors.filter(m=>m.id!==b.dataset.del);save();notebook();});
+}
+
+// --- Mode examen : sans aide, sans correction avant la fin ---
+function exam(){
+ const modules=[...new Set(exercises.map(q=>q.module))];
+ app.innerHTML=`<h1>Mode examen</h1><p class="muted">Aucune aide, aucune correction avant la fin. Les résultats sont enregistrés à part (mode « examen ») et ne remplacent pas l’entraînement.</p>
+ <div class="card"><form id="cfg"><div class="row"><label>Nombre de questions <select id="n"><option>5</option><option selected>10</option><option>15</option></select></label><label>Niveau <select id="lvl"><option value="">Tous</option><option>1</option><option>2</option><option>3</option></select></label><label>Module <select id="mod"><option value="">Tous</option>${modules.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label><label>Graine <input id="seed" type="number" value="${Math.floor(Math.random()*100000)}"></label></div><p class="muted">La même graine redonne le même examen.</p><button class="accent">Commencer l’examen</button></form></div>`;
+ $('#cfg').onsubmit=e=>{e.preventDefault();
+  const pool=exercises.filter(q=>(!$('#lvl').value||q.level===Number($('#lvl').value))&&(!$('#mod').value||q.module===$('#mod').value));
+  const picked=seededPick(pool,Number($('#n').value),Number($('#seed').value)||1);
+  if(!picked.length){$('#notice').textContent='Aucun exercice ne correspond à ces filtres.';return;}
+  runExam(picked,Number($('#seed').value)||1);};
+}
+function runExam(picked, seed){
+ const answers=[]; const startAll=Date.now();
+ function ask(i){
+  if(i>=picked.length) return finish();
+  const q=picked[i]; const start=Date.now();
+  const input=q.options?'<fieldset><legend>Choisis une réponse</legend>'+seededPick(q.options.map((t,k)=>({t,k})),q.options.length,seed+i+1).map(o=>`<label class="option"><input required type="radio" name="choice" value="${o.k}">${esc(o.t)}</label>`).join('')+'</fieldset>':'<label>Ta réponse<textarea required id="response"></textarea></label>';
+  app.innerHTML=`<p class="tag">EXAMEN · question ${i+1} / ${picked.length} · graine ${seed}</p><h1>${esc(q.title)}</h1><div class="card"><p>${esc(q.prompt)}</p><p class="muted">${esc(q.hypothesis)}</p>${q.code?`<pre>${esc(q.code)}</pre>`:''}<form id="a">${input}${confidenceField()}<button class="accent">Question suivante</button></form></div>`;
+  $('#a').onsubmit=e=>{e.preventDefault();
+   const choice=q.options?Number(new FormData(e.target).get('choice')):null;
+   const response=q.options?q.options[choice]:$('#response').value.trim(); if(!response)return;
+   answers.push({q,choice,response,confidence:Number($('#confidence').value),seconds:Math.round((Date.now()-start)/1000)});ask(i+1);};
+ }
+ function finish(){
+  app.innerHTML=`<h1>Bilan de l’examen</h1><p class="muted">Durée totale : ${Math.round((Date.now()-startAll)/60000)} min. Les QCM sont notés automatiquement ; note toi-même les réponses libres en comparant à la correction (barème : exactitude 4, compréhension 3, vocabulaire 2, clarté 1).</p>
+  ${answers.map((a,i)=>`<div class="card"><span class="tag">${esc(a.q.module)} · ${esc(a.q.skill)}</span><h2>${i+1}. ${esc(a.q.title)}</h2><p><strong>Ta réponse :</strong></p><pre>${esc(a.response)}</pre><p><strong>Confiance :</strong> ${CONFIDENCE[a.confidence]}</p><p><strong>Correction :</strong> ${esc(a.q.reference)}</p>${a.q.options?`<p>QCM — ${a.choice===a.q.answer?'10/10 ✔':'0/10 ✘'}</p>`:`<label>Note sur 10 <select data-score="${i}">${Array.from({length:11},(_,n)=>`<option>${n}</option>`).join('')}</select></label>`}</div>`).join('')}
+  <button class="accent" id="save-exam">Enregistrer le bilan</button><p id="exam-saved" role="status"></p>`;
+  $('#save-exam').onclick=()=>{
+   answers.forEach((a,i)=>{const sel=app.querySelector(`[data-score="${i}"]`);const score=a.q.options?(a.choice===a.q.answer?10:0):Number(sel.value);
+    state.attempts.push({id:newId(),date:new Date().toISOString(),exerciseId:a.q.id,version:a.q.version,title:a.q.title,skill:a.q.skill,kind:a.q.options?'mcq':a.q.type,mode:'exam',response:a.response,reference:a.q.reference,assisted:false,confidence:a.confidence,lucky:false,seconds:a.seconds,score,assessment:'Examen',error:score>=8?'Réponse exacte':'À préciser'});});
+   save();$('#save-exam').disabled=true;
+   const total=answers.reduce((s,a,i)=>{const sel=app.querySelector(`[data-score="${i}"]`);return s+(a.q.options?(a.choice===a.q.answer?10:0):Number(sel.value));},0);
+   const sure=state.attempts.slice(-answers.length).filter(a=>confidenceCase(a)==='Erreur avec assurance').length;
+   $('#exam-saved').innerHTML=`Bilan enregistré — moyenne ${(total/answers.length).toFixed(1)}/10. Erreurs commises avec assurance : ${sure}. Elles sont dans le carnet d’erreurs.`;};
+ }
+ ask(0);
+}
+
+function history(){const skills=[...new Set(exercises.map(q=>q.skill))];app.innerHTML=`<h1>Progression</h1><p>Les statuts sont des indicateurs issus des tentatives. La maîtrise vérifiée exige une validation humaine dans plusieurs contextes et à distance.</p><div class="card" style="overflow:auto"><table><thead><tr><th>Compétence</th><th>Statut observé</th><th>Prochaine révision</th></tr></thead><tbody>${skills.map(s=>{const p=progress(state.attempts,s);return `<tr><td>${esc(s)}</td><td>${p.status}</td><td>${p.due?new Date(p.due).toLocaleDateString('fr-FR'):'À découvrir'}</td></tr>`;}).join('')}</tbody></table></div><h2>Historique des réponses</h2>${[...state.attempts].reverse().map(a=>`<details class="card"><summary>${esc(a.title)} · ${a.score}/10 · ${a.assisted?'avec aide':'sans aide'} · ${esc(a.assessment)} · ${esc(a.mode || a.kind)}${confidenceCase(a)?' · '+esc(confidenceCase(a)):''}</summary><p>${esc(a.error)}</p><pre>${esc(a.response)}</pre><p>${esc(a.reference)}</p></details>`).join('')}`;}
+function binary(){app.innerHTML='<h1>Binary Lab</h1><p>Manipule un octet. Les résultats sont ramenés sur 8 bits, modulo 256.</p><div class="card"><div id="bits" class="row bits"></div><p id="value" class="big"></p><div class="row"><label>Opération <select id="op">'+['AND','OR','XOR','NOT','<<','>>'].map(o=>`<option>${esc(o)}</option>`).join('')+'</select></label><label>Second opérande / décalage <input id="operand" type="number" min="0" max="255" value="15"></label></div><p id="result"></p><button id="apply">Appliquer au registre</button></div><div class="card"><h2>Décoder un buffer 16 bits</h2><p>Deux octets saisis en décimal, dans leur ordre de réception.</p><div class="row"><label>Octet 0 <input id="byte0" type="number" min="0" max="255" value="18"></label><label>Octet 1 <input id="byte1" type="number" min="0" max="255" value="52"></label></div><p id="buffer"></p></div>';let value=42;function render(){const b=Number($('#operand').value),op=$('#op').value;const valid=Number.isInteger(b)&&b>=0&&b<=(['<<','>>'].includes(op)?7:255);$('#apply').disabled=!valid;$('#bits').innerHTML=Array.from({length:8},(_,i)=>`<button class="${value&(1<<(7-i))?'on':''}" aria-label="Bit ${7-i}" aria-pressed="${!!(value&(1<<(7-i)))}">${(value>>(7-i))&1}</button>`).join('');$('#bits').querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{value^=1<<(7-i);render();});$('#value').textContent=`${value} · 0x${value.toString(16).padStart(2,'0').toUpperCase()} · signé complément à deux ${value>=128?value-256:value}`;$('#result').textContent=valid?`Résultat sur 8 bits : ${bitResult(value,b,op)}`:'Utilise un entier entre 0 et 255, ou un décalage entre 0 et 7.';}$('#operand').oninput=render;$('#op').onchange=render;$('#apply').onclick=()=>{value=bitResult(value,Number($('#operand').value),$('#op').value);render();};function buffer(){const a=Number($('#byte0').value),b=Number($('#byte1').value);$('#buffer').textContent=[a,b].every(x=>Number.isInteger(x)&&x>=0&&x<=255)?`Big-endian : ${decode16(a,b)} · Little-endian : ${decode16(a,b,true)}`:'Chaque octet doit être compris entre 0 et 255.';}$('#byte0').oninput=buffer;$('#byte1').oninput=buffer;buffer();render();}
+function complexity(){app.innerHTML='<h1>Complexity Master</h1><p>Comparer des fonctions de croissance. Ces valeurs modélisent des opérations, avec constantes unitaires.</p><div class="card"><label>Taille n <input id="size" type="range" min="2" max="1000" value="100"></label><p id="n"></p><canvas id="chart" width="900" height="280" aria-label="Courbes de croissance, échelle logarithmique en ordonnée"></canvas><p class="muted">Abscisse linéaire de 1 à n. Ordonnée log₁₀(1 + opérations), de 0 au maximum affiché.</p><div id="counts"></div></div>';function draw(){const n=Number($('#size').value);$('#n').textContent=`n = ${n}`;const ctx=$('#chart').getContext('2d'),colors=['#76e3bf','#8fbaff','#f8ca77','#dd9fff','#ff8d97'],fns=[()=>1,x=>Math.log2(x),x=>x,x=>x*Math.log2(x),x=>x*x],names=['1','log₂ n','n','n log₂ n','n²'];ctx.clearRect(0,0,900,280);fns.forEach((f,i)=>{ctx.beginPath();ctx.strokeStyle=colors[i];ctx.lineWidth=2;for(let x=1;x<=n;x++){const px=15+(x-1)/(n-1)*870,py=260-Math.log10(1+f(x))/Math.log10(1+n*n)*245;x===1?ctx.moveTo(px,py):ctx.lineTo(px,py);}ctx.stroke();});$('#counts').innerHTML=fns.map((f,i)=>`<p style="color:${colors[i]}">${names[i]} ≈ ${Math.round(f(n)).toLocaleString('fr-FR')} opérations</p>`).join('');}$('#size').oninput=draw;draw();}
+function imports(){app.innerHTML='<h1>Faire évoluer ton atelier</h1><div class="card"><h2>Importer des exercices JSON</h2><p>Les versions supérieures remplacent le contenu du même identifiant. Les tentatives précédentes conservent leur réponse et leur correction.</p><input type="file" id="pack" accept=".json,application/json"><p id="import-result" role="status"></p></div><div class="card"><h2>Restaurer une sauvegarde</h2><p>Fusionne les tentatives et le carnet d’erreurs par identifiant avec l’historique présent.</p><input type="file" id="backup" accept=".json,application/json"><p id="restore-result" role="status"></p></div>';
+$('#pack').onchange=async e=>{try{const pack=validatePack(JSON.parse(await e.target.files[0].text()));state.custom=mergeExercises(state.custom,pack.exercises);exercises=mergeExercises(exercises,pack.exercises);save();$('#import-result').textContent=`${pack.exercises.length} exercices traités.`;}catch(err){$('#import-result').textContent=err.message;}};
+$('#backup').onchange=async e=>{try{const backup=JSON.parse(await e.target.files[0].text());if(backup.schemaVersion!==1||!Array.isArray(backup.attempts)||!Array.isArray(backup.custom))throw Error('Sauvegarde incompatible.');if(backup.custom.length)validatePack({schemaVersion:1,exercises:backup.custom});for(const a of backup.attempts){if(!['id','date','exerciseId','title','skill','response','reference','assessment','error','kind'].every(k=>typeof a[k]==='string')||!Number.isFinite(Date.parse(a.date))||!Number.isFinite(a.score)||a.score<0||a.score>10||typeof a.assisted!=='boolean')throw Error('Tentative invalide.');}const map=new Map(state.attempts.map(a=>[a.id,a]));backup.attempts.forEach(a=>{if(!map.has(a.id))map.set(a.id,a);});state.attempts=[...map.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));state.custom=mergeExercises(state.custom,backup.custom);if(Array.isArray(backup.manualErrors)){const ids=new Set(state.manualErrors.map(m=>m.id));for(const m of backup.manualErrors)if(m&&typeof m.id==='string'&&!ids.has(m.id))state.manualErrors.push(m);}exercises=mergeExercises(exercises,state.custom);save();$('#restore-result').textContent='Sauvegarde fusionnée.';}catch(err){$('#restore-result').textContent=err.message;}};}
+home();

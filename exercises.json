@@ -1,0 +1,827 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "cpp-raii",
+      "version": 3,
+      "module": "Technical Memory",
+      "skill": "cpp-lifetime",
+      "title": "Une ressource, une durée de vie",
+      "prompt": "Explique RAII et son intérêt en présence d’exceptions.",
+      "reference": "La ressource est liée à la durée de vie d’un objet. Le destructeur libère la ressource lors de la destruction, notamment pendant le déroulement de pile provoqué par une exception. Un destructeur doit éviter de laisser échapper une exception.",
+      "expected": [
+        "Durée de vie",
+        "Destructeur",
+        "Déroulement de pile"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "Lier la ressource à un objet local dont le destructeur la libère, y compris quand une exception remonte la pile.",
+        "Libérer la ressource dans un bloc catch placé dans chaque fonction qui l'acquiert, puis relancer l'exception.",
+        "Confier la ressource à un objet alloué avec new pour qu'elle survive à l'exception, puis la libérer plus tard."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "cpp-capture",
+      "version": 3,
+      "module": "Bug Hunter",
+      "skill": "cpp-lifetime",
+      "title": "Le callback survivant",
+      "prompt": "Identifie le défaut et propose une correction.",
+      "reference": "x est détruit au retour. La capture par référence devient pendante. Capturer x par valeur avec [x] permet au callable de conserver sa propre copie.",
+      "expected": [
+        "Référence pendante",
+        "Capture par valeur"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "std::function<int()> make() {\n  int x = 42;\n  return [&x] { return x; };\n}",
+      "options": [
+        "Capturer x par valeur avec [x] : la lambda garde sa propre copie, valable après le retour de la fonction.",
+        "Déclarer x en const : une référence vers une constante prolonge la vie de l'objet jusqu'à l'appel de la lambda.",
+        "Stocker la lambda dans une std::function : elle copie alors les variables référencées et les garde valides."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "cpp-cycle",
+      "version": 3,
+      "module": "Bug Hunter",
+      "skill": "cpp-ownership",
+      "title": "Deux propriétaires",
+      "prompt": "A possède B par shared_ptr et B possède A par shared_ptr. Que se passe-t-il après la disparition des propriétaires externes ?",
+      "reference": "Les compteurs restent non nuls. Définir une relation non propriétaire avec weak_ptr casse le cycle. lock() donne temporairement un shared_ptr si l’objet existe encore.",
+      "expected": [
+        "Cycle de références",
+        "Relation non propriétaire",
+        "Vérifier lock()"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "Les deux compteurs restent à 1 : aucun destructeur n'est appelé. Rendre une des deux relations weak_ptr.",
+        "Les deux compteurs tombent à 0 quand les variables externes disparaissent : les objets sont détruits normalement.",
+        "Un seul des deux est détruit, l'autre fuit : il suffit de remplacer le shared_ptr restant par un unique_ptr."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "thread-atomic",
+      "version": 3,
+      "module": "Thread Control",
+      "skill": "atomic",
+      "title": "Deux incréments",
+      "prompt": "Deux threads exécutent le code une fois. x vaut initialement 0. Quelle valeur finale est possible ?",
+      "reference": "1 ou 2. load et store sont atomiques séparément, mais la séquence ne constitue pas un read-modify-write atomique. x.fetch_add(1) conserve les deux incréments.",
+      "expected": [
+        "Opérations séparées",
+        "Mise à jour perdue",
+        "fetch_add"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "std::atomic<int> x{0};\n// Chaque thread\nx.store(x.load() + 1);",
+      "options": [
+        "1 ou 2 : load puis store sont atomiques séparément, mais la séquence entre les deux ne l'est pas.",
+        "Toujours 2 : chaque accès à un std::atomic est indivisible, donc aucun incrément ne peut être perdu.",
+        "Comportement indéfini : deux threads qui écrivent le même std::atomic provoquent une course de données."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "thread-race",
+      "version": 3,
+      "module": "Bug Hunter",
+      "skill": "concurrency",
+      "title": "Compteur partagé",
+      "prompt": "Deux threads exécutent chacun ++x sans synchronisation sur un int partagé. Peut-on prédire les valeurs finales ?",
+      "reference": "Il existe une data race, donc le comportement est indéfini en C++. Une simulation d’entrelacement ne décrit pas l’ensemble des comportements du programme. Utiliser un mutex ou un incrément atomique.",
+      "expected": [
+        "Data race",
+        "Comportement indéfini",
+        "Synchronisation"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "Comportement indéfini : un accès concurrent non synchronisé avec au moins une écriture est une data race.",
+        "1 ou 2 seulement : au pire un incrément est perdu, car les deux threads lisent la même valeur avant d'écrire.",
+        "Toujours 2 sur x86 : un ++x sur un int aligné est compilé en une seule instruction, donc il est indivisible."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "thread-wait",
+      "version": 3,
+      "module": "Thread Control",
+      "skill": "concurrency",
+      "title": "Réveil inattendu",
+      "prompt": "Pourquoi utiliser un prédicat avec condition_variable::wait ?",
+      "reference": "Le prédicat vérifie l’état partagé sous le mutex, y compris après un réveil intempestif. wait libère atomiquement le mutex et attend, puis reprend le mutex avant de retourner. Pour arrêter un consommateur, inclure l’arrêt dans le prédicat et notifier.",
+      "expected": [
+        "État partagé protégé",
+        "Réveil intempestif",
+        "Arrêt et notification"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "Revérifier l'état partagé sous le mutex à chaque réveil, y compris un réveil intempestif sans notification.",
+        "Mémoriser la notification : avec un prédicat, un notify_one envoyé avant le wait n'est jamais perdu.",
+        "Éviter le mutex : le prédicat est évalué de façon atomique, donc la file n'a plus besoin d'être verrouillée."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "complex-linear",
+      "version": 3,
+      "module": "Complexity Master",
+      "skill": "complexity",
+      "title": "Diffuser aux navigateurs",
+      "prompt": "Pour n messages et c clients, donne le nombre d’appels, le temps et l’espace auxiliaire. Chaque send est supposé O(1).",
+      "reference": "n × c appels, temps O(nc), espace auxiliaire O(1) hors stockage interne de send. Si c est constant, le temps devient O(n).",
+      "expected": [
+        "Deux paramètres",
+        "n fois c",
+        "Hypothèse send"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "for (const auto& m : messages)\n  for (auto& client : clients)\n    client.send(m);",
+      "options": [
+        "n × c appels ; temps O(n·c) ; espace auxiliaire O(1), hors stockage interne de send.",
+        "n + c appels ; temps O(n + c) ; espace O(1), car chaque client est parcouru une fois pour tous les messages.",
+        "n × c appels ; temps O(n·c) ; espace O(n·c), car chaque envoi conserve une copie du message par client."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "complex-triangle",
+      "version": 3,
+      "module": "Complexity Master",
+      "skill": "complexity",
+      "title": "Une boucle triangulaire",
+      "prompt": "Quelle complexité et combien d’appels à visit ?",
+      "reference": "n(n−1)/2 appels. Temps Θ(n²), espace auxiliaire O(1), si visit coûte O(1) et ne stocke rien.",
+      "expected": [
+        "Somme arithmétique",
+        "Quadratique",
+        "Espace constant"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "for (int i = 0; i < n; ++i)\n  for (int j = 0; j < i; ++j)\n    visit(i, j);",
+      "options": [
+        "n(n−1)/2 appels : temps Θ(n²) et espace O(1), sous les hypothèses données sur visit.",
+        "n·log₂(n) appels : temps Θ(n log n), car la boucle interne raccourcit à chaque tour de la boucle externe.",
+        "n²/2 appels, donc Θ(n²/2) : la constante 1/2 rend la complexité meilleure qu'une double boucle complète."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "complex-map",
+      "version": 2,
+      "module": "Complexity Master",
+      "skill": "containers",
+      "title": "Retrouver un véhicule",
+      "prompt": "Quelle complexité pour find dans unordered_map ?",
+      "reference": "La recherche est constante en moyenne et linéaire au pire dans le nombre d’éléments. Le hachage et l’égalité peuvent avoir un coût propre, notamment pour les chaînes.",
+      "expected": [
+        "Moyenne",
+        "Pire cas",
+        "Coût de la clé"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "O(1) en moyenne ; O(n) dans le pire cas, si de nombreuses clés tombent dans le même seau.",
+        "O(log n) en moyenne ; O(n) dans le pire cas, car les seaux sont triés pour accélérer la recherche.",
+        "O(1) dans tous les cas : le hachage donne directement la case, quel que soit le nombre de collisions."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "binary-buffer",
+      "version": 3,
+      "module": "Binary Lab",
+      "skill": "serialization",
+      "title": "Lire deux octets",
+      "prompt": "Les octets 0x12 0x34 représentent un entier non signé 16 bits big-endian. Quelle valeur ?",
+      "reference": "0x1234 = 4660. Le premier octet est le poids fort. En little-endian les mêmes octets donnent 0x3412 = 13330.",
+      "expected": [
+        "Poids fort",
+        "4660",
+        "Ordre explicite"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "4660 : en big-endian, 0x12 est l'octet de poids fort, ce qui donne 0x1234.",
+        "13330 : en big-endian, le premier octet reçu est l'octet de poids faible, ce qui donne 0x3412.",
+        "4660 en little-endian seulement : en big-endian, ces octets donnent 0x3412, soit 13330."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "binary-flags",
+      "version": 2,
+      "module": "Binary Lab",
+      "skill": "bits",
+      "title": "Désactiver un flag",
+      "prompt": "Comment désactiver le bit 3 sans modifier les autres bits de flags ?",
+      "reference": "flags &= ~(1u << 3). L’index 0 est le bit de poids faible. Le masque complémenté conserve les autres bits.",
+      "expected": [
+        "Index du bit",
+        "Complément",
+        "AND"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "flags &= ~(1u << 3) : le masque inversé met le bit 3 à 0 et laisse les autres inchangés.",
+        "flags ^= (1u << 3) : le XOR met le bit 3 à 0 et laisse les autres bits inchangés.",
+        "flags &= (1u << 3) : le AND avec le masque efface le bit 3 et conserve les autres bits."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "dds-match",
+      "version": 2,
+      "module": "DDS Commander",
+      "skill": "dds-qos",
+      "title": "Fiabilité demandée",
+      "prompt": "Un Writer Best Effort peut-il satisfaire un Reader Reliable, toutes les autres conditions de matching étant remplies ?",
+      "reference": "Non. La fiabilité offerte est inférieure à celle demandée. Un Writer Reliable peut satisfaire un Reader Best Effort.",
+      "expected": [
+        "Offert et demandé",
+        "Sens de compatibilité"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Non : le Reader demande Reliable, plus que ce que le Writer offre ; ils ne sont pas associés.",
+        "Oui : le Reader Reliable demande la retransmission des échantillons perdus au Writer Best Effort.",
+        "Oui, si les deux utilisent History Keep All : l'historique complet compense l'absence de fiabilité."
+      ],
+      "answer": 0,
+      "source": "https://fast-dds.docs.eprosima.com/en/latest/fastdds/dds_layer/core/policy/standardQosPolicies.html"
+    },
+    {
+      "id": "dds-history",
+      "version": 3,
+      "module": "DDS Commander",
+      "skill": "dds-qos",
+      "title": "History et arrivée tardive",
+      "prompt": "Keep Last depth 1 suffit-il pour fournir le dernier état à un Reader arrivant tard ?",
+      "reference": "History règle la conservation des samples par instance. Durability règle leur disponibilité pour un abonné tardif. Il faut configurer une durabilité adaptée et des QoS compatibles, puis vérifier les exigences de l’implémentation. Transient Local dépend du Writer vivant et de son historique conservé.",
+      "expected": [
+        "History par instance",
+        "Durability",
+        "Writer vivant et limites"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 3,
+      "type": "free",
+      "options": [
+        "Non : il faut aussi une durabilité adaptée (au moins Transient Local), des QoS compatibles et un Writer vivant.",
+        "Oui : Keep Last 1 conserve le dernier échantillon de chaque instance, donc tout nouvel abonné le reçoit.",
+        "Oui, à condition que le Reader déclare la même profondeur d'historique que le Writer, ici 1."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "dds-key",
+      "version": 2,
+      "module": "DDS Commander",
+      "skill": "dds-model",
+      "title": "Instance ou sample",
+      "prompt": "Un Topic véhicule utilise vehicleId comme clé. Deux positions successives du même véhicule représentent quoi ?",
+      "reference": "Deux samples d’une même instance. La clé identifie l’instance au sein du Topic.",
+      "expected": [
+        "Deux samples",
+        "Même instance"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Deux échantillons (samples) de la même instance : la clé vehicleId est la même.",
+        "Deux instances distinctes : chaque publication d'une position crée une nouvelle instance du Topic.",
+        "Une seule instance et un seul échantillon : le second écrase le premier avant même d'être publié."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "dds-stop",
+      "version": 3,
+      "module": "DDS Commander",
+      "skill": "dds-qos",
+      "title": "Commande STOP",
+      "prompt": "Reliable suffit-il pour garantir qu’une commande a été exécutée ?",
+      "reference": "La fiabilité de transport ne constitue pas un accusé d’exécution métier. Prévoir un identifiant de commande, un résultat métier, des délais et une stratégie de rejeu ou d’idempotence.",
+      "expected": [
+        "Transport et exécution",
+        "Accusé métier",
+        "Idempotence"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "Non : Reliable garantit la livraison au Reader, pas l'exécution. Prévoir un accusé métier et l'idempotence.",
+        "Oui : Reliable retransmet jusqu'à réception, ce qui garantit l'exécution de la commande une seule fois.",
+        "Oui, si History est en Keep All : aucune commande ne peut alors être perdue ni exécutée deux fois."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "net-tcp",
+      "version": 2,
+      "module": "Protocol Arena",
+      "skill": "network",
+      "title": "Deux écritures TCP",
+      "prompt": "Deux send de 100 octets impliquent-ils deux recv de 100 octets ?",
+      "reference": "TCP transporte un flux d’octets ordonné. Les limites des appels ne sont pas préservées. Définir un framing applicatif, accumuler les lectures partielles et gérer plusieurs messages reçus ensemble.",
+      "expected": [
+        "Flux",
+        "Framing",
+        "Lectures partielles"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Non : TCP transporte un flux d'octets ; il faut délimiter les messages soi-même (framing).",
+        "Oui : chaque send produit un segment TCP, et chaque recv lit exactement un segment complet.",
+        "Oui, si l'option TCP_NODELAY est activée : elle empêche le regroupement des petits envois."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "net-web",
+      "version": 3,
+      "module": "Protocol Arena",
+      "skill": "web-protocols",
+      "title": "Un flux de télémétrie",
+      "prompt": "Compare SSE et WebSocket pour télémétrie serveur et commandes navigateur.",
+      "reference": "SSE propose un flux serveur vers navigateur, avec des commandes possibles par requêtes HTTP séparées. WebSocket propose des messages bidirectionnels sur une connexion. Le choix dépend du besoin, de l’infrastructure et du coût de gestion des connexions.",
+      "expected": [
+        "Direction des échanges",
+        "Commandes",
+        "Compromis"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "free",
+      "options": [
+        "SSE : flux serveur → navigateur, commandes envoyées par des requêtes HTTP séparées. WebSocket : bidirectionnel.",
+        "SSE : bidirectionnel sur une connexion HTTP. WebSocket : réception seule, les commandes passent par REST.",
+        "SSE et WebSocket : tous deux bidirectionnels ; SSE est plus rapide car il n'a pas de handshake."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "js-order",
+      "version": 3,
+      "module": "JavaScript Lab",
+      "skill": "js-async",
+      "title": "Ordre d’affichage",
+      "prompt": "Prédit l’ordre dans un script de navigateur.",
+      "reference": "A, D, C, B. Le code synchrone finit avant la microtask Promise. Le callback du timer est une task ultérieure. Le délai 0 n’implique pas une exécution immédiate.",
+      "expected": [
+        "Synchrone",
+        "Microtask",
+        "Task"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "console.log(\"A\");\nsetTimeout(() => console.log(\"B\"), 0);\nPromise.resolve().then(() => console.log(\"C\"));\nconsole.log(\"D\");",
+      "options": [
+        "A, D, C, B : le code synchrone, puis la microtask de la Promise, puis la task du timer.",
+        "A, B, C, D : setTimeout(…, 0) s'exécute immédiatement, avant la ligne suivante du script.",
+        "A, D, B, C : le timer de 0 ms est déjà prêt, donc il passe avant le callback de la Promise."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "js-catch",
+      "version": 3,
+      "module": "Bug Hunter",
+      "skill": "js-async",
+      "title": "Erreur asynchrone",
+      "prompt": "Pourquoi catch peut-il manquer le rejet ? Corrige le code.",
+      "reference": "Le try se termine avant le rejet. Dans une fonction async, await sendCommand() permet au catch de traiter le rejet. Une autre solution consiste à attacher .catch à la Promise.",
+      "expected": [
+        "Rejet asynchrone",
+        "await ou catch"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "try {\n  sendCommand(); // retourne une Promise\n} catch (error) {\n  report(error);\n}",
+      "source": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await",
+      "options": [
+        "Le try se termine avant le rejet : faire await sendCommand() dans une fonction async, ou ajouter .catch().",
+        "Le catch ne voit pas l'erreur car elle n'est pas de type Error : il faut lancer un new Error dans la Promise.",
+        "Le rejet arrive trop tôt : ajouter un setTimeout avant le try permet au catch de l'intercepter."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "ts-validation",
+      "version": 3,
+      "module": "JavaScript Lab",
+      "skill": "typescript",
+      "title": "Un type sur le réseau",
+      "prompt": "Ce code valide-t-il le message reçu ?",
+      "reference": "Une assertion TypeScript ne valide pas les données à l’exécution. Parser vers unknown puis contrôler la forme, les types, les valeurs autorisées et les limites avant utilisation.",
+      "expected": [
+        "Assertion statique",
+        "Validation à l’exécution",
+        "Limites métier"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 2,
+      "type": "code",
+      "code": "type Command = { action: \"STOP\" };\nconst command = JSON.parse(message) as Command;",
+      "options": [
+        "Non : as Command est une assertion de type, effacée à la compilation ; il faut valider à l'exécution.",
+        "Oui : as Command vérifie à l'exécution que l'objet a la forme de l'interface, sinon une exception est levée.",
+        "Oui : JSON.parse respecte le type générique attendu et rejette un message dont les champs ne correspondent pas."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "arch-slow",
+      "version": 3,
+      "module": "Architect",
+      "skill": "architecture",
+      "title": "50 navigateurs, 10 000 mises à jour/s",
+      "prompt": "Propose composants, flux, structures de données et politique de saturation. Distingue états et commandes.",
+      "reference": "Une solution sépare réception DDS, conversion et diffusion asynchrone. Des files bornées par client isolent les clients lents. Pour des états, une coalescence par clé peut conserver le dernier état si le métier l’autorise. Les commandes demandent des garanties métier et une politique explicite de rejet ou attente. Mesurer latence, files et pertes. Plusieurs architectures sont valides selon contraintes.",
+      "expected": [
+        "Responsabilités",
+        "Files bornées",
+        "États et commandes",
+        "Mesures",
+        "Compromis"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 3,
+      "type": "free",
+      "options": [
+        "Séparer réception DDS et diffusion, une file bornée par client, et des politiques différentes pour états et commandes.",
+        "Envoyer directement aux navigateurs depuis le callback DDS : sans file, la latence est minimale pour tous.",
+        "Une file unique non bornée partagée par tous les clients : aucun message n'est perdu, même pour un client lent."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "sim-culture",
+      "version": 3,
+      "module": "Simulation Lab",
+      "skill": "simulation",
+      "title": "DDS, DIS et HLA",
+      "prompt": "Associe chaque technologie à son rôle et explique une passerelle possible.",
+      "reference": "DDS est un middleware de publication/souscription centré sur les données. DIS définit des échanges de simulation par PDU. HLA organise une fédération de simulateurs avec des services de RTI et un modèle partagé. Une passerelle doit définir la correspondance des identités, unités et sémantiques temporelles.",
+      "expected": [
+        "Rôles distincts",
+        "Conversion sémantique",
+        "Identités et temps"
+      ],
+      "hypothesis": "Exercice pédagogique. Justifier les hypothèses supplémentaires.",
+      "level": 1,
+      "type": "free",
+      "options": [
+        "DDS : middleware pub/sub centré données. DIS : échanges de PDU. HLA : fédération de simulateurs via une RTI.",
+        "DDS : transport de DIS. DIS : format des messages HLA. HLA : implémentation de DDS pour la simulation.",
+        "DIS et HLA : deux profils QoS du standard DDS, l'un pour le temps réel, l'autre pour la simulation."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "dds-late-joiner",
+      "module": "DDS Commander",
+      "skill": "dds-qos",
+      "level": 2,
+      "type": "free",
+      "hypothesis": "Norme DDS (OMG) ; les détails peuvent varier selon l'implémentation.",
+      "source": "https://www.omg.org/spec/DDS/",
+      "title": "Le lecteur arrivé en retard",
+      "prompt": "Un DataReader rejoint un système déjà en marche. Il reçoit immédiatement la dernière valeur d'un topic « statut », mais aucun des événements publiés avant son arrivée sur un topic « alertes ». Quels réglages QoS expliquent cette différence ?",
+      "reference": "« statut » utilise une durabilité TRANSIENT_LOCAL (avec un historique qui conserve au moins la dernière valeur) : le DataWriter rejoue ses échantillons conservés à tout nouveau lecteur compatible. « alertes » utilise VOLATILE : seuls les échantillons écrits après l'association du lecteur lui sont livrés, même en RELIABLE.",
+      "expected": [
+        "statut : TRANSIENT_LOCAL",
+        "alertes : VOLATILE",
+        "Le rejeu dépend de la durabilité, pas de la fiabilité",
+        "Le writer conserve les échantillons (historique)"
+      ],
+      "options": [
+        "« statut » est en TRANSIENT_LOCAL (le writer rejoue ce qu'il conserve) ; « alertes » est en VOLATILE (rien d'antérieur).",
+        "« statut » est en RELIABLE et « alertes » en BEST_EFFORT : les anciennes alertes ont été perdues sur le réseau.",
+        "« alertes » est en KEEP_ALL, ce qui oblige le lecteur à demander l'historique lui-même avec read() au démarrage."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "dds-command-durability",
+      "module": "DDS Commander",
+      "skill": "dds-qos",
+      "level": 3,
+      "type": "free",
+      "hypothesis": "Norme DDS (OMG) ; les détails peuvent varier selon l'implémentation.",
+      "title": "Faut-il rejouer les commandes ?",
+      "prompt": "Un topic transporte des commandes ponctuelles (démarrer, arrêter, réinitialiser). Pourquoi le configurer en VOLATILE plutôt qu'en TRANSIENT_LOCAL ? Pense à un récepteur qui plante puis redémarre.",
+      "reference": "Avec TRANSIENT_LOCAL, le récepteur redémarré recevrait les dernières commandes conservées par les writers encore vivants et les ré-exécuterait, alors qu'elles concernaient l'état d'avant la panne. Une commande est un événement ponctuel, pas un état : on ne la rejoue pas à un nouvel arrivant. Un état (position, statut) peut, lui, être rejoué.",
+      "expected": [
+        "Rejeu des anciennes commandes au redémarrage",
+        "Ré-exécution non voulue",
+        "Commande = événement, état = rejouable"
+      ],
+      "options": [
+        "Le récepteur redémarré recevrait d'anciennes commandes et les ré-exécuterait, hors de leur contexte.",
+        "TRANSIENT_LOCAL est incompatible avec RELIABLE : les commandes ne seraient plus livrées du tout.",
+        "VOLATILE est plus rapide sur le réseau, ce qui compte pour des commandes qui doivent être immédiates."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "dds-instances-count",
+      "module": "DDS Commander",
+      "skill": "dds-model",
+      "level": 1,
+      "type": "mcq",
+      "hypothesis": "Norme DDS (OMG) ; les détails peuvent varier selon l'implémentation.",
+      "title": "Combien d'instances ?",
+      "prompt": "Un topic de positions a pour clé l'identifiant du véhicule. 5 véhicules publient leur position 10 fois par seconde pendant une minute. Combien d'INSTANCES existe-t-il sur le topic ?",
+      "reference": "5 instances, une par valeur de clé. Les 3 000 publications sont des échantillons (samples) répartis sur ces 5 instances. Avec KEEP_LAST 1, l'historique garde la dernière position de chaque véhicule.",
+      "expected": [
+        "Une instance par valeur de clé",
+        "Les publications successives sont des samples"
+      ],
+      "options": [
+        "5 instances, une par clé ; les 3 000 publications sont des samples de ces instances.",
+        "3 000 instances : chaque publication crée une nouvelle instance, identifiée par son horodatage.",
+        "1 seule instance : un topic n'en contient qu'une, et chaque véhicule y est un champ distinct."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "callback-thread",
+      "module": "Thread Control",
+      "skill": "concurrency",
+      "level": 2,
+      "type": "code",
+      "hypothesis": "Une bibliothèque de communication appelle ce callback quand un message arrive.",
+      "title": "Qui exécute le callback ?",
+      "prompt": "Une bibliothèque réseau ou middleware appelle cette lambda à chaque message reçu. Sur quel thread s'exécute-t-elle en général, et pourquoi le mutex est-il nécessaire ?",
+      "code": "std::mutex m;\nstd::deque<Message> pending;   // lue par la boucle principale\n\nlib.onMessage([&](const Message& msg) {\n    std::lock_guard<std::mutex> lock(m);\n    pending.push_back(msg);\n});",
+      "reference": "Le plus souvent sur un thread interne de la bibliothèque (réception réseau), pas sur le thread qui a enregistré le callback. pending est donc touchée par deux threads (le callback qui ajoute, la boucle principale qui retire) : sans verrou, c'est une data race. Il faut toujours vérifier dans la documentation quel thread appelle un callback.",
+      "expected": [
+        "Thread interne de la bibliothèque",
+        "Deux threads touchent pending",
+        "Sans verrou : data race",
+        "Vérifier la documentation"
+      ],
+      "options": [
+        "Un thread interne de la bibliothèque ; pending est partagée avec la boucle principale, d'où le verrou.",
+        "Le thread principal, qui interrompt sa boucle pour exécuter le callback ; le verrou protège contre la récursion.",
+        "Le thread qui a appelé onMessage, une seule fois, au moment de l'enregistrement ; le verrou est une précaution."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "callback-queue-design",
+      "module": "Architect",
+      "skill": "concurrency",
+      "level": 3,
+      "type": "free",
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "title": "File ou verrou sur tout l'objet ?",
+      "prompt": "Un callback réseau doit modifier un objet métier (un simulateur, un registre). Option A : verrouiller l'objet et le modifier dans le callback. Option B : déposer le message dans une file protégée, que le thread propriétaire vide. Donne trois arguments pour B.",
+      "reference": "(1) Le verrou ne dure qu'un push : le thread de la bibliothèque n'est pas bloqué pendant un long traitement, ce qui retarderait les autres réceptions. (2) L'objet métier n'est touché que par un seul thread : pas d'autre donnée partagée, donc pas d'oubli de verrou possible. (3) Les modifications s'appliquent à un point prévisible du traitement. Bonus : on évite les blocages si le traitement doit lui-même appeler la bibliothèque.",
+      "expected": [
+        "Verrou court, thread de réception non bloqué",
+        "Un seul thread propriétaire",
+        "Moment d'application prévisible",
+        "Risque de blocage réduit"
+      ],
+      "options": [
+        "Verrou très court, objet touché par un seul thread, modifications appliquées à un moment prévisible.",
+        "La file garantit qu'aucun message n'est jamais perdu, ce qu'un verrou sur l'objet ne garantit pas.",
+        "Un verrou sur un objet qui contient un conteneur STL est interdit, la file est donc obligatoire."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "lock-guard-vocab",
+      "module": "Code Vocabulary",
+      "skill": "concurrency",
+      "level": 1,
+      "type": "code",
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "source": "https://en.cppreference.com/w/cpp/thread/lock_guard",
+      "title": "Que crée cette ligne ?",
+      "prompt": "Que crée exactement cette ligne, et quand le verrou est-il relâché ?",
+      "code": "std::lock_guard<std::mutex> lock(m);",
+      "reference": "Elle crée un objet lock_guard nommé lock, qui verrouille le mutex EXISTANT m dans son constructeur et le déverrouille dans son destructeur, à la fin de la portée (RAII), même si une exception est levée. Elle ne crée pas de mutex.",
+      "expected": [
+        "Crée un lock_guard, pas un mutex",
+        "Verrouille à la construction",
+        "Déverrouille à la fin de la portée (RAII), même en cas d'exception"
+      ],
+      "options": [
+        "Un objet lock_guard qui verrouille m à sa construction et le relâche à la fin de la portée.",
+        "Un nouveau mutex nommé lock, initialisé à partir de m, qu'il faut relâcher avec lock.unlock().",
+        "Une copie verrouillée de m, qui reste verrouillée jusqu'à la fin du programme."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "stale-event-data",
+      "module": "Architect",
+      "skill": "architecture",
+      "level": 2,
+      "type": "free",
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "title": "La donnée qui ne bouge plus",
+      "prompt": "Un service publie un message « statut » au démarrage et à chaque commande reçue. Ce statut contient un compteur qui augmente en continu. Un client affiche le même compteur pendant une heure. Pourquoi, et quelles corrections possibles ?",
+      "reference": "Le statut n'est publié que sur événement, alors que le compteur change en continu : le client garde la dernière valeur reçue (donnée périmée). Corrections : publier périodiquement, sortir le compteur du message événementiel, ou horodater les messages et signaler leur âge (voire surveiller un délai maximal, comme la QoS DEADLINE en DDS).",
+      "expected": [
+        "Publication seulement sur événement",
+        "Le client garde la dernière valeur",
+        "Donnée périmée (stale)",
+        "Au moins une correction justifiée"
+      ],
+      "options": [
+        "Le statut n'est publié que sur événement ; le client affiche la dernière valeur reçue, devenue périmée.",
+        "Le compteur n'est pas atomique : sa valeur n'est pas visible par un autre programme sans std::atomic.",
+        "Le client lit trop lentement : il faut augmenter la taille de sa file de réception pour voir les mises à jour."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "generated-code",
+      "module": "Technical Memory",
+      "skill": "build",
+      "level": 1,
+      "type": "mcq",
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "title": "Le code généré",
+      "prompt": "Un projet génère des fichiers C++ à partir d'un fichier de description (IDL, .proto…) pendant le build. Un collègue corrige un bug directement dans un fichier généré. Que va-t-il se passer ?",
+      "reference": "La correction sera écrasée à la prochaine génération (au prochain build ou à la prochaine modification de la description). Il faut corriger la source (le fichier de description, ou le générateur) et ne jamais versionner ni éditer le code généré à la main.",
+      "expected": [
+        "Le fichier généré est écrasé",
+        "Corriger la source de la génération",
+        "Ne pas éditer le code généré"
+      ],
+      "options": [
+        "La correction sera écrasée à la prochaine génération ; il faut modifier la description source.",
+        "La correction est conservée : les générateurs ne réécrivent un fichier que s'il n'existe pas encore.",
+        "Le build échoue : un fichier généré modifié à la main est détecté et refusé par le compilateur."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "layering-test",
+      "module": "Architect",
+      "skill": "architecture",
+      "level": 2,
+      "type": "mcq",
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "title": "Isoler la logique du transport",
+      "prompt": "Dans un projet, la bibliothèque qui contient la logique métier ne dépend d'aucune bibliothèque réseau ; seul l'exécutable assemble la logique et la couche réseau. Quel est l'intérêt principal ?",
+      "reference": "La logique est testable unitairement sans réseau, et indépendante du moyen de transport : on peut changer de protocole en ne modifiant qu'une couche d'adaptation. C'est le principe des adaptateurs (architecture en couches, ports et adaptateurs).",
+      "expected": [
+        "Testable sans réseau",
+        "Indépendant du transport",
+        "Transport confiné à une couche"
+      ],
+      "options": [
+        "Tester la logique sans réseau, et pouvoir changer de transport sans toucher à la logique métier.",
+        "Accélérer l'exécution : chaque appel réseau depuis la logique coûterait un aller-retour supplémentaire.",
+        "Réduire la taille de l'exécutable : l'éditeur de liens ne peut pas inclure deux bibliothèques réseau."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "schema-mismatch",
+      "module": "DDS Commander",
+      "skill": "dds-model",
+      "level": 2,
+      "type": "mcq",
+      "hypothesis": "Norme DDS (OMG) ; les détails peuvent varier selon l'implémentation.",
+      "title": "Deux versions d'un même type",
+      "prompt": "On modifie la définition d'un type de données publié sur un topic, on recompile un lecteur, mais l'ancien publieur tourne encore. Même domaine, même nom de topic. Que se passe-t-il le plus souvent ?",
+      "reference": "Ils ne s'associent pas : les types diffèrent, donc pas de matching et aucune donnée échangée, souvent sans message d'erreur évident. Il faut vérifier le compteur d'association (matched). Certaines implémentations offrent des règles d'évolution de type (XTypes), si on les a configurées.",
+      "expected": [
+        "Pas d'association (types différents)",
+        "Souvent silencieux",
+        "Vérifier matched",
+        "Évolution de type possible seulement si prévue"
+      ],
+      "options": [
+        "Ils ne s'associent pas : types différents, aucune donnée échangée, souvent sans erreur visible.",
+        "Le lecteur plante à la réception, car il désérialise un échantillon dont la taille ne correspond pas.",
+        "Le middleware convertit toujours l'ancien type vers le nouveau en ignorant les champs ajoutés."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "move-ctor-bug",
+      "module": "Bug Hunter",
+      "skill": "cpp-ownership",
+      "level": 2,
+      "type": "code",
+      "hypothesis": "C++20. Une classe possède un FILE* et doit être déplaçable.",
+      "title": "Constructeur de déplacement",
+      "prompt": "Ce constructeur de déplacement est-il correct ? Sinon, quel est l'effet du bug ?",
+      "code": "FileHandle(FileHandle&& other) noexcept\n{\n    file = other.file;\n    file = nullptr;\n}",
+      "reference": "Non. La 2e ligne vide le NOUVEL objet au lieu de la source : la source garde le FILE* et reste propriétaire, le nouvel objet est vide. Il faut écrire other.file = nullptr.",
+      "expected": [
+        "La 2e ligne vise le mauvais objet",
+        "La source reste propriétaire",
+        "Correction : other.file = nullptr"
+      ],
+      "options": [
+        "Non : la 2e ligne vide le nouvel objet ; la source reste propriétaire. Il faut other.file = nullptr.",
+        "Oui : on copie le pointeur puis on remet le pointeur local à zéro, comme l'exige la règle de 5.",
+        "Non : il manque un fclose(other.file) avant la copie, sinon le fichier reste ouvert deux fois."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "moved-from-dtor",
+      "module": "Lifetime Detective",
+      "skill": "cpp-lifetime",
+      "level": 2,
+      "type": "code",
+      "hypothesis": "C++20. Après FileHandle b = std::move(a);, les deux objets sont détruits en fin de bloc.",
+      "title": "Le destructeur d'un objet déplacé",
+      "prompt": "Que se passe-t-il avec ce destructeur lorsque a, l'objet source du déplacement, est détruit ?",
+      "code": "~FileHandle()\n{\n    fclose(file);\n}",
+      "reference": "a a été vidé (file vaut nullptr) mais il est quand même détruit : son destructeur appelle fclose(nullptr), ce qui est un comportement indéfini (plantage fréquent). Le destructeur doit tester file != nullptr avant de fermer.",
+      "expected": [
+        "L'objet déplacé est quand même détruit",
+        "fclose(nullptr) = comportement indéfini",
+        "Tester nullptr avant de libérer"
+      ],
+      "options": [
+        "a est vidé mais détruit : fclose(nullptr) est un comportement indéfini. Tester nullptr d'abord.",
+        "Rien de grave : fclose(nullptr) est défini comme une opération vide, exactement comme free(nullptr).",
+        "Le compilateur n'appelle jamais le destructeur d'un objet déplacé, donc ce code ne s'exécute pas."
+      ],
+      "answer": 0,
+      "version": 1
+    },
+    {
+      "id": "atomic-vs-ipc",
+      "module": "Technical Memory",
+      "skill": "concurrency",
+      "level": 2,
+      "type": "free",
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "title": "std::atomic entre deux programmes ?",
+      "prompt": "Un programme A incrémente un compteur ; un programme B, lancé à part, doit l'afficher. Un collègue propose de déclarer le compteur std::atomic dans A. Qu'en penses-tu ?",
+      "reference": "Ça ne règle rien : std::atomic sert à partager une variable entre threads d'un MÊME processus. A et B sont deux processus avec des mémoires séparées ; B ne voit la valeur que si A la transmet (message, fichier, mémoire partagée explicite…).",
+      "expected": [
+        "atomic = threads d'un même processus",
+        "Deux processus : mémoires séparées",
+        "Il faut transmettre la valeur"
+      ],
+      "options": [
+        "Inutile : atomic concerne les threads d'un même processus ; B ne voit la valeur que si A la transmet.",
+        "Bonne idée : une variable std::atomic est placée en mémoire partagée, lisible par les autres programmes.",
+        "Bonne idée, à condition que B déclare aussi le compteur en std::atomic avec le même nom de variable."
+      ],
+      "answer": 0,
+      "version": 1
+    }
+  ]
+}
