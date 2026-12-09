@@ -61,3 +61,11 @@ Les champs `options` et `answer` peuvent désormais accompagner tous les types d
 
 **Testé :** 14 tests Node (moteur, dont confiance, carnet, file de révision, tirage reproductible, équilibre des QCM) ; parcours complet dans Chromium headless (thème, QCM + confiance, carnet + ajout manuel, refaire ses erreurs, examen de 5 questions, rechargement), aucune erreur JavaScript ; version téléchargeable régénérée.
 **Non testé :** `inline/academy-mobile.html` (pas de script de génération, contenu ancien) ; affichage sur petit écran.
+
+## En ligne et sur téléphone
+
+Application publiée : https://abkhefif.github.io/engineering-academy/ (GitHub Pages, branche `gh-pages` = contenu de `dist/`).
+Sur téléphone : ouvrir l'adresse, puis « Ajouter à l'écran d'accueil ». Fonctionne hors connexion après une première visite (service worker, réseau d'abord puis cache).
+La progression est stockée dans chaque navigateur : utiliser Exporter JSON / Restaurer pour passer d'un appareil à l'autre.
+
+Publier une mise à jour : `git add -A && git commit -m "…" && git push && git subtree push --prefix dist origin gh-pages`. Changer `CACHE` dans `dist/sw.js` quand des fichiers sont ajoutés.
