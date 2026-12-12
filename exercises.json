@@ -2581,6 +2581,437 @@
         "Environ 500 000"
       ],
       "answer": 0
+    },
+    {
+      "id": "c-ar-adapter",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Le convertisseur",
+      "prompt": "Un composant transforme un échantillon DDS généré (types fastddsgen) en objet du modèle métier. Quel pattern ?",
+      "reference": "Les adaptateurs isolent le cœur métier des formats externes (DDS d’un côté, JSON de l’autre).",
+      "expected": [
+        "Adapter",
+        "Isolation des formats"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Adapter : il traduit une interface ou un format vers un autre.",
+        "Observer : il prévient les abonnés qu’une donnée est arrivée.",
+        "Singleton : il garantit une seule instance du convertisseur."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-ar-observer-unsub",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Désabonnement",
+      "prompt": "Dans un Observer, un abonné est détruit sans s’être désabonné. Quel risque ?",
+      "reference": "Prévoir un jeton de désabonnement (RAII), ou des weak_ptr vers les abonnés.",
+      "expected": [
+        "Durée de vie des abonnés",
+        "Jeton RAII"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le sujet appelle un callback vers un objet détruit : référence pendante, plantage.",
+        "L’abonné continue de recevoir les événements après sa destruction, sans danger.",
+        "Le sujet détecte automatiquement les abonnés morts grâce au destructeur virtuel."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-ar-strategy",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Politique de saturation",
+      "prompt": "On veut pouvoir choisir, par topic, ce que fait la file quand elle est pleine (rejeter, écraser, coalescer). Quel pattern ?",
+      "reference": "Strategy rend le comportement interchangeable et testable séparément.",
+      "expected": [
+        "Strategy",
+        "Injection"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Strategy : une interface de politique, une implémentation par comportement, injectée dans la file.",
+        "Facade : une seule fonction push() qui contient tous les cas dans un switch.",
+        "Observer : la file prévient ses abonnés pour qu’ils décident quoi jeter."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-ar-facade",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Quand une façade",
+      "prompt": "Quel est le principal intérêt d’une façade devant DDS pour les développeurs d’applications ?",
+      "reference": "La façade cache la complexité ; c’est exactement la bibliothèque haut niveau du sujet de stage.",
+      "expected": [
+        "Simplicité",
+        "Stabilité de l’API"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Ils utilisent une API simple et stable, sans connaître les entités et les QoS de DDS.",
+        "Elle rend les échanges plus rapides en supprimant la sérialisation CDR.",
+        "Elle permet d’utiliser plusieurs domaines DDS dans le même processus."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-ar-naive",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Version naïve",
+      "prompt": "Le callback DDS envoie directement chaque donnée à chaque client WebSocket, de façon bloquante. Quel est le problème principal ?",
+      "reference": "Séparer réception et diffusion par des files (bornées, par client).",
+      "expected": [
+        "Couplage des vitesses",
+        "Files par client"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Un client lent bloque le thread DDS : tous les autres clients et topics sont retardés.",
+        "Les données arrivent dans le désordre, car WebSocket ne garantit pas l’ordre.",
+        "Le JSON est produit plusieurs fois, ce qui fausse les horodatages."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-so-di",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Injection de dépendances",
+      "prompt": "class Diffuseur { DdsReader r_{\"Pos\"}; }; Pourquoi est-ce difficile à tester, et que faire ?",
+      "reference": "Injection par le constructeur : Diffuseur(IEntitySource& src). En test, on passe une source factice.",
+      "expected": [
+        "Dépendre d’une interface",
+        "Injection"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le Diffuseur crée lui-même un vrai lecteur DDS ; il faut lui passer une interface par le constructeur.",
+        "Le membre est privé ; il faut le rendre public pour pouvoir le remplacer dans les tests.",
+        "Le nom du topic est en dur ; il suffit de le lire dans un fichier de configuration."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-so-srp",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Responsabilité unique",
+      "prompt": "Une classe Passerelle lit DDS, convertit en JSON, gère les sessions WebSocket, valide les commandes et écrit les logs. Quel principe est violé ?",
+      "reference": "Découper : source DDS, convertisseur, sessions, validateur, journal ; une façade assemble.",
+      "expected": [
+        "Une raison de changer"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Responsabilité unique : elle a au moins cinq raisons de changer.",
+        "Substitution de Liskov : elle ne peut pas remplacer sa classe de base.",
+        "Ségrégation des interfaces : elle implémente trop d’interfaces."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-so-virtual-dtor",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Destructeur virtuel",
+      "prompt": "std::unique_ptr<IEntitySource> p = std::make_unique<DdsEntitySource>(); — IEntitySource n’a pas de destructeur virtuel. Que se passe-t-il à la destruction de p ?",
+      "reference": "unique_ptr<Base> appelle delete sur un Base*. (shared_ptr créé avec make_shared<Derivee> mémorise, lui, le bon suppresseur.)",
+      "expected": [
+        "virtual ~Interface()"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Comportement indéfini : seul le destructeur de la base est appelé, les ressources DDS fuient.",
+        "Rien : unique_ptr mémorise le type réel et appelle toujours le bon destructeur.",
+        "Erreur de compilation : make_unique refuse de convertir vers une base sans destructeur virtuel."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-so-dip",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Inversion des dépendances",
+      "prompt": "Que signifie l’inversion des dépendances pour la passerelle ?",
+      "reference": "On peut remplacer DDS par une source factice (tests) ou un autre middleware sans toucher au cœur.",
+      "expected": [
+        "Abstractions au centre"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le cœur (diffusion, validation) dépend d’interfaces ; DDS et WebSocket les implémentent.",
+        "Les modules de bas niveau appellent le cœur, jamais l’inverse.",
+        "Les dépendances sont chargées à l’exécution par des bibliothèques dynamiques."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-so-ocp",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "architecture",
+      "title": "Ouvert / fermé",
+      "prompt": "Ajouter un nouveau topic oblige à modifier un grand switch dans 4 fichiers. Quel principe est en cause, et quelle piste ?",
+      "reference": "Un registre de handlers par topic permet d’étendre en ajoutant, pas en modifiant.",
+      "expected": [
+        "Étendre sans modifier"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Ouvert / fermé : enregistrer chaque topic (convertisseur + nom) dans une table, sans modifier le cœur.",
+        "Liskov : il faut faire hériter chaque topic de la classe Passerelle.",
+        "Responsabilité unique : il faut un fichier par case du switch."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-te-limits",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "testing",
+      "title": "Cas limites",
+      "prompt": "On teste une fonction qui découpe un flux TCP en messages préfixés par leur longueur. Quel cas est le plus important à ajouter au cas nominal ?",
+      "reference": "C’est précisément ce que TCP produit en réalité (flux d’octets).",
+      "expected": [
+        "Fragmentation",
+        "Regroupement"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Un message reçu en deux morceaux, et deux messages reçus dans le même morceau.",
+        "Un message très long, pour vérifier les performances de la fonction.",
+        "Un message dont le contenu est en majuscules au lieu de minuscules."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-te-level",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "testing",
+      "title": "Quel niveau ?",
+      "prompt": "On veut vérifier que les QoS choisies permettent bien à un reader de recevoir les données d’un writer. Quel test ?",
+      "reference": "L’association dépend du middleware réel : il faut l’intégration, pas un faux.",
+      "expected": [
+        "Intégration"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Un test d’intégration : un vrai writer et un vrai reader DDS dans le même processus.",
+        "Un test unitaire du convertisseur avec des objets factices.",
+        "Un test de bout en bout avec le navigateur, sinon rien n’est prouvé."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-te-fake",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "testing",
+      "title": "Source factice",
+      "prompt": "À quoi sert une implémentation factice (fake) de IEntitySource dans les tests du diffuseur ?",
+      "reference": "On teste le diffuseur, pas DDS. Le fake rend le test rapide et déterministe.",
+      "expected": [
+        "Isolation",
+        "Déterminisme"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "À produire des événements contrôlés sans DDS, pour tester la logique vite et de façon reproductible.",
+        "À mesurer les performances réelles de DDS sans lancer le simulateur.",
+        "À remplacer DDS en production quand le réseau est indisponible."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-te-review",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "testing",
+      "title": "Commentaire de revue",
+      "prompt": "Quel commentaire de revue est le plus utile ?",
+      "reference": "Précis (ligne), justifié (pourquoi), actionnable (proposition).",
+      "expected": [
+        "Précis",
+        "Justifié",
+        "Actionnable"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "« L. 58 : pop() lit la file hors verrou, data race avec push(). Prendre le verrou avant front(). »",
+        "« Ce code ne me plaît pas, il faudrait le réécrire plus proprement. »",
+        "« Attention à la concurrence en général dans ce fichier. »"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-te-flaky",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "testing",
+      "title": "Test instable",
+      "prompt": "Un test DDS échoue une fois sur vingt. Quelle cause est la plus probable ?",
+      "reference": "Attendre une condition (matched > 0, donnée reçue) avec une échéance, pas un sleep arbitraire.",
+      "expected": [
+        "Condition plutôt que délai"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Il écrit avant la fin de la découverte, ou attend un délai fixe trop court au lieu d’une condition.",
+        "Le compilateur génère un code différent à chaque compilation du test.",
+        "DDS perd aléatoirement des données en RELIABLE sur la même machine."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-pf-p99",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "performance",
+      "title": "Lire un p99",
+      "prompt": "Que signifie « latence p99 = 120 ms » ?",
+      "reference": "Percentile : la valeur sous laquelle se trouve la fraction indiquée des mesures.",
+      "expected": [
+        "Percentile"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "99 % des messages ont une latence inférieure ou égale à 120 ms.",
+        "La latence moyenne des 99 derniers messages est de 120 ms.",
+        "Les messages mettent 120 ms dans 99 % du trajet réseau."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-pf-batch",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "performance",
+      "title": "Regrouper les envois",
+      "prompt": "On regroupe les mises à jour par paquets de 50 ms avant de les envoyer aux navigateurs. Effet attendu ?",
+      "reference": "Compromis latence / débit à choisir selon le besoin de l’IHM.",
+      "expected": [
+        "Compromis"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Débit et efficacité réseau meilleurs, mais jusqu’à 50 ms de latence en plus.",
+        "Latence et débit améliorés tous les deux, sans contrepartie.",
+        "Aucun effet : WebSocket regroupe déjà automatiquement les messages."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-pf-queue",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "performance",
+      "title": "File qui grossit",
+      "prompt": "Pendant un test, la file d’envoi vers un client grossit sans arrêt. Que cela indique-t-il ?",
+      "reference": "Agrandir la file ne fait que retarder la saturation ; il faut une politique de backpressure.",
+      "expected": [
+        "Goulot",
+        "Backpressure"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Ce client (ou son lien) consomme moins vite que la production : c’est le goulot.",
+        "La réception DDS est trop lente et doit être accélérée.",
+        "La file est trop petite : il faut augmenter sa capacité pour régler le problème."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-pf-measure",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "performance",
+      "title": "Mesurer correctement",
+      "prompt": "Pourquoi mesurer la latence avec std::chrono::steady_clock plutôt que system_clock ?",
+      "reference": "system_clock peut être ajustée (NTP) ; entre machines, il faut des horloges synchronisées, ce que steady_clock n’est pas.",
+      "expected": [
+        "Horloge monotone"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "steady_clock ne recule jamais (pas d’ajustement d’heure), adapté aux durées.",
+        "system_clock a une résolution d’une seconde, trop grossière.",
+        "steady_clock est synchronisée entre toutes les machines du réseau."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-pf-report",
+      "version": 1,
+      "module": "Architecture et qualité",
+      "skill": "performance",
+      "title": "Rapport de mesure",
+      "prompt": "Qu’est-ce qui rend un résultat de benchmark exploitable par un collègue ?",
+      "reference": "Sans conditions ni répétitions, un chiffre n’est pas reproductible.",
+      "expected": [
+        "Reproductibilité"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Les conditions (machine, fréquences, tailles, clients, versions) et la méthode, avec plusieurs répétitions.",
+        "Le meilleur résultat obtenu, pour montrer le potentiel du système.",
+        "Une moyenne unique, plus simple à comparer qu’une distribution."
+      ],
+      "answer": 0
     }
   ]
 }

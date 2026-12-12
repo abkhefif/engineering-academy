@@ -816,6 +816,801 @@
       ],
       "solution": "Déplacement : f_(o.f_) { o.f_ = nullptr; } ; destructeur : if (f_) std::fclose(f_); ; constructeur : lancer une exception si fopen échoue ; supprimer la copie (= delete) et écrire l’affectation par déplacement (règle de 5). Ou envelopper le FILE* dans un unique_ptr avec suppresseur.",
       "caveat": null
+    },
+    {
+      "id": "dec-dds-setup",
+      "unit": "dds-basics",
+      "kind": "decode",
+      "title": "Le minimum pour publier",
+      "lang": "cpp",
+      "intro": "De la fabrique au premier write : toutes les entités DDS dans l’ordre.",
+      "code": "int main() {\n    auto* factory = DomainParticipantFactory::get_instance();\n    DomainParticipant* participant =\n        factory->create_participant(42, PARTICIPANT_QOS_DEFAULT);\n\n    TypeSupport type(new PositionPubSubType());\n    type.register_type(participant);\n\n    Topic* topic = participant->create_topic(\n        \"Vehicles.Position\", type.get_type_name(), TOPIC_QOS_DEFAULT);\n\n    Publisher* publisher = participant->create_publisher(PUBLISHER_QOS_DEFAULT);\n    DataWriter* writer = publisher->create_datawriter(topic, DATAWRITER_QOS_DEFAULT);\n\n    Position p;\n    p.vehicle_id(7);\n    p.x(12.5);\n    writer->write(&p);\n\n    participant->delete_contained_entities();\n    factory->delete_participant(participant);\n}",
+      "notes": [
+        {
+          "match": "auto* factory = DomainParticipantFactory::get_instance();",
+          "title": "La fabrique",
+          "explain": "Point d’entrée unique (singleton) qui crée et détruit les participants.",
+          "span": 1,
+          "line": 1
+        },
+        {
+          "match": "factory->create_participant(42",
+          "title": "Le participant",
+          "explain": "Rejoint le domaine 42. Il annonce sa présence (découverte) et sera le parent de toutes les autres entités.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "TypeSupport type(new PositionPubSubType());",
+          "title": "Le type",
+          "explain": "PositionPubSubType est généré depuis l’IDL : il sait sérialiser une Position en CDR. Il faut l’enregistrer dans le participant.",
+          "span": 2,
+          "line": 5
+        },
+        {
+          "match": "Topic* topic = participant->create_topic(",
+          "title": "Le topic",
+          "explain": "Nom + nom de type. Un lecteur doit utiliser exactement le même nom de topic et un type compatible.",
+          "span": 2,
+          "line": 8
+        },
+        {
+          "match": "Publisher* publisher",
+          "title": "Publisher",
+          "explain": "Regroupe les writers (QoS de groupe, partitions).",
+          "span": 1,
+          "line": 11
+        },
+        {
+          "match": "DataWriter* writer",
+          "title": "DataWriter",
+          "explain": "L’objet qui écrit. QoS par défaut ici : à choisir selon le besoin en vrai.",
+          "span": 1,
+          "line": 12
+        },
+        {
+          "match": "Position p;",
+          "title": "Remplir un échantillon",
+          "explain": "La classe générée a des accesseurs : p.x(12.5) écrit, p.x() lit. vehicle_id est la clé.",
+          "span": 3,
+          "line": 14
+        },
+        {
+          "match": "writer->write(&p);",
+          "title": "Publier",
+          "explain": "Attention : juste après la création, aucun lecteur n’est peut-être encore découvert.",
+          "span": 1,
+          "line": 17
+        },
+        {
+          "match": "participant->delete_contained_entities();",
+          "title": "Nettoyer",
+          "explain": "Supprime topics, publishers, writers… puis le participant. Une façade RAII évite d’oublier ces lignes.",
+          "span": 2,
+          "line": 19
+        }
+      ],
+      "caveat": "Code inspiré de l’API Fast DDS 2.x, simplifié pour l’étude (gestion d’erreurs réduite)."
+    },
+    {
+      "id": "dbg-dds-names",
+      "unit": "dds-basics",
+      "kind": "debug",
+      "title": "Ils sont sur le même réseau, mais rien ne passe",
+      "lang": "cpp",
+      "intro": "Le simulateur publie, la passerelle s’abonne. Aucune donnée n’arrive, aucune erreur. Trouve les incohérences entre les deux programmes.",
+      "code": "// ---- simulateur.cpp ----\nDomainParticipant* p = factory->create_participant(0, PARTICIPANT_QOS_DEFAULT);\nTypeSupport t(new PositionPubSubType());\nt.register_type(p);\nTopic* topic = p->create_topic(\"Vehicles.Position\", t.get_type_name(), TOPIC_QOS_DEFAULT);\nDataWriter* w = p->create_publisher(PUBLISHER_QOS_DEFAULT)\n                  ->create_datawriter(topic, DATAWRITER_QOS_DEFAULT);\n\n// ---- passerelle.cpp ----\nDomainParticipant* q = factory->create_participant(42, PARTICIPANT_QOS_DEFAULT);\nTypeSupport u(new PositionPubSubType());\nu.register_type(q);\nTopic* tp = q->create_topic(\"Vehicle.Position\", u.get_type_name(), TOPIC_QOS_DEFAULT);\nDataReader* r = q->create_subscriber(SUBSCRIBER_QOS_DEFAULT)\n                  ->create_datareader(tp, DATAREADER_QOS_DEFAULT, &listener);",
+      "bugs": [
+        {
+          "match": "create_participant(42",
+          "explain": "Le simulateur est sur le domaine 0, la passerelle sur le domaine 42 : ils ne se découvrent jamais.",
+          "line": 9
+        },
+        {
+          "match": "Topic* tp = q->create_topic(\"Vehicle.Position\"",
+          "explain": "« Vehicle.Position » au lieu de « Vehicles.Position » : deux topics différents. Même sur le bon domaine, pas d’association.",
+          "line": 12
+        }
+      ],
+      "hints": [
+        "Pour s’associer, quatre choses doivent concorder : lesquelles ?",
+        "Compare les deux appels create_participant, puis les deux create_topic, caractère par caractère."
+      ],
+      "solution": "Mettre les deux sur le même domaine et partager les noms de topics dans un en-tête commun (constantes), comme Topics.hpp. Diagnostic : vérifier le compteur matched des deux côtés.",
+      "caveat": "Code inspiré de l’API Fast DDS 2.x, simplifié pour l’étude (gestion d’erreurs réduite)."
+    },
+    {
+      "id": "dec-qos-time",
+      "unit": "dds-qos2",
+      "kind": "decode",
+      "title": "Surveiller la fraîcheur et la vie des writers",
+      "lang": "cpp",
+      "intro": "Un lecteur qui veut savoir quand une entité ne se met plus à jour et quand un writer disparaît.",
+      "code": "DataReaderQos rq = DATAREADER_QOS_DEFAULT;\nrq.reliability().kind = BEST_EFFORT_RELIABILITY_QOS;\nrq.deadline().period = Duration_t(2, 0);             // 2 s\nrq.liveliness().kind = AUTOMATIC_LIVELINESS_QOS;\nrq.liveliness().lease_duration = Duration_t(5, 0);   // 5 s\n\nstruct Watch : public DataReaderListener {\n    void on_requested_deadline_missed(DataReader*,\n            const RequestedDeadlineMissedStatus& st) override {\n        marquerPerimee(st.last_instance_handle);\n    }\n    void on_liveliness_changed(DataReader*,\n            const LivelinessChangedStatus& st) override {\n        if (st.alive_count == 0) signalerSourcePerdue();\n    }\n    void on_requested_incompatible_qos(DataReader*,\n            const RequestedIncompatibleQosStatus& st) override {\n        journal(\"QoS incompatible, politique \" + std::to_string(st.last_policy_id));\n    }\n};",
+      "notes": [
+        {
+          "match": "rq.deadline().period = Duration_t(2, 0);",
+          "title": "DEADLINE demandée",
+          "explain": "Le lecteur attend une mise à jour de CHAQUE instance au moins toutes les 2 s. Le writer doit offrir une période ≤ 2 s.",
+          "span": 1,
+          "line": 2
+        },
+        {
+          "match": "AUTOMATIC_LIVELINESS_QOS",
+          "title": "LIVELINESS automatique",
+          "explain": "Le middleware du writer envoie lui-même des signes de vie.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "lease_duration = Duration_t(5, 0)",
+          "title": "Délai de vie",
+          "explain": "Sans signe de vie pendant 5 s, le writer est déclaré perdu.",
+          "span": 1,
+          "line": 4
+        },
+        {
+          "match": "void on_requested_deadline_missed",
+          "title": "Deadline manquée",
+          "explain": "Appelé quand une instance n’a pas été mise à jour à temps : on peut griser l’entité dans l’IHM (donnée périmée).",
+          "span": 3,
+          "line": 7
+        },
+        {
+          "match": "void on_liveliness_changed",
+          "title": "Changement de vivacité",
+          "explain": "alive_count = nombre de writers vivants. À 0 : la source a disparu.",
+          "span": 3,
+          "line": 11
+        },
+        {
+          "match": "void on_requested_incompatible_qos",
+          "title": "QoS incompatible",
+          "explain": "Le diagnostic le plus utile : appelé quand un writer est découvert mais que ses QoS ne conviennent pas. Toujours le journaliser.",
+          "span": 3,
+          "line": 15
+        }
+      ],
+      "caveat": "Code inspiré de l’API Fast DDS 2.x, simplifié pour l’étude (gestion d’erreurs réduite)."
+    },
+    {
+      "id": "dec-tcp-frame",
+      "unit": "net-tcpudp",
+      "kind": "decode",
+      "title": "Lire des messages sur un flux TCP",
+      "lang": "cpp",
+      "intro": "Chaque message est précédé de sa longueur sur 4 octets big-endian. Voici comment le lire correctement avec recv().",
+      "code": "// Lit exactement n octets ; false si la connexion est fermée ou en erreur.\nbool lireExactement(int fd, uint8_t* buf, std::size_t n) {\n    std::size_t lu = 0;\n    while (lu < n) {\n        ssize_t r = ::recv(fd, buf + lu, n - lu, 0);\n        if (r == 0) return false;                  // le pair a fermé\n        if (r < 0) {\n            if (errno == EINTR) continue;          // interrompu : réessayer\n            return false;                          // vraie erreur\n        }\n        lu += static_cast<std::size_t>(r);\n    }\n    return true;\n}\n\nstd::optional<std::vector<uint8_t>> lireMessage(int fd) {\n    uint8_t tete[4];\n    if (!lireExactement(fd, tete, 4)) return std::nullopt;\n    uint32_t len = (uint32_t(tete[0]) << 24) | (uint32_t(tete[1]) << 16)\n                 | (uint32_t(tete[2]) << 8)  |  uint32_t(tete[3]);\n    if (len > 1'000'000) return std::nullopt;      // refuse une taille absurde\n    std::vector<uint8_t> corps(len);\n    if (!lireExactement(fd, corps.data(), len)) return std::nullopt;\n    return corps;\n}",
+      "notes": [
+        {
+          "match": "bool lireExactement(int fd",
+          "title": "Pourquoi une boucle",
+          "explain": "recv peut rendre MOINS d’octets que demandé : TCP est un flux. On boucle jusqu’à en avoir n.",
+          "span": 1,
+          "line": 1
+        },
+        {
+          "match": "ssize_t r = ::recv(fd, buf + lu, n - lu, 0);",
+          "title": "Lire la suite",
+          "explain": "On écrit à la suite de ce qu’on a déjà (buf + lu) et on demande seulement le reste (n - lu).",
+          "span": 1,
+          "line": 4
+        },
+        {
+          "match": "if (r == 0) return false;",
+          "title": "Fermeture",
+          "explain": "0 = le pair a fermé proprement la connexion.",
+          "span": 1,
+          "line": 5
+        },
+        {
+          "match": "if (errno == EINTR) continue;",
+          "title": "Interruption",
+          "explain": "Un signal a interrompu l’appel : ce n’est pas une erreur, on réessaie.",
+          "span": 1,
+          "line": 7
+        },
+        {
+          "match": "uint32_t len = (uint32_t(tete[0]) << 24)",
+          "title": "Décoder la longueur",
+          "explain": "Big-endian : le premier octet est le poids fort. On assemble octet par octet, sans dépendre de l’endianness de la machine.",
+          "span": 2,
+          "line": 18
+        },
+        {
+          "match": "if (len > 1'000'000) return std::nullopt;",
+          "title": "Se protéger",
+          "explain": "Une longueur venue du réseau n’est pas fiable : sans limite, un message corrompu ferait allouer des Go.",
+          "span": 1,
+          "line": 20
+        },
+        {
+          "match": "std::vector<uint8_t> corps(len);",
+          "title": "Lire le corps",
+          "explain": "On sait maintenant exactement combien lire.",
+          "span": 2,
+          "line": 21
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dbg-tcp-assume",
+      "unit": "net-tcpudp",
+      "kind": "debug",
+      "title": "Le serveur qui mélange les messages",
+      "lang": "cpp",
+      "intro": "Le serveur reçoit des commandes JSON terminées par '\\n'. En test local tout marche ; en réseau réel, des commandes sont tronquées ou collées.",
+      "code": "void boucleClient(int fd) {\n    char buf[4096];\n    while (true) {\n        ssize_t r = ::recv(fd, buf, sizeof(buf), 0);\n        if (r <= 0) break;\n        std::string commande(buf, r);\n        traiterCommande(commande);          // une commande JSON complète ?\n    }\n    ::close(fd);\n}",
+      "bugs": [
+        {
+          "match": "std::string commande(buf, r);",
+          "explain": "On suppose qu’un recv = une commande. TCP est un flux : un recv peut contenir une demi-commande, ou deux commandes collées.",
+          "line": 5
+        },
+        {
+          "match": "traiterCommande(commande);          // une commande JSON complète ?",
+          "explain": "La commande peut être incomplète ou en contenir plusieurs : le JSON est invalide ou une commande est perdue.",
+          "line": 6
+        }
+      ],
+      "hints": [
+        "Que garantit TCP sur les limites des messages ?",
+        "Comment savoir où se termine une commande dans le flux ?"
+      ],
+      "solution": "Accumuler les octets dans un tampon, extraire chaque commande complète jusqu’au '\\n' (en gardant le reste pour la suite), et limiter la taille du tampon. Ou un préfixe de longueur.",
+      "caveat": null
+    },
+    {
+      "id": "dbg-stack-ref",
+      "unit": "cpp-stack-heap",
+      "kind": "debug",
+      "title": "Les références qui meurent",
+      "lang": "cpp",
+      "intro": "Deux fonctions renvoient des données qui semblent correctes en test, puis des valeurs aléatoires apparaissent. Trouve les durées de vie cassées.",
+      "code": "const std::string& nomComplet(const Entite& e) {\n    std::string n = e.prefixe + \"-\" + std::to_string(e.id);\n    return n;\n}\n\nvoid enregistrer(std::vector<Entite>& tout, const Entite& nouvelle) {\n    Entite& premiere = tout.front();\n    tout.push_back(nouvelle);\n    premiere.vue = true;\n}",
+      "bugs": [
+        {
+          "match": "return n;",
+          "explain": "On renvoie une référence vers n, variable locale détruite au retour : référence pendante (comportement indéfini). Renvoyer std::string par valeur.",
+          "line": 2
+        },
+        {
+          "match": "Entite& premiere = tout.front();",
+          "explain": "Référence vers un élément du vector…",
+          "line": 6
+        },
+        {
+          "match": "premiere.vue = true;",
+          "explain": "… mais push_back peut réallouer le tableau : premiere désigne alors l’ancienne mémoire libérée (use-after-free).",
+          "line": 8
+        }
+      ],
+      "hints": [
+        "Que devient n à la fin de nomComplet ?",
+        "Que fait push_back quand la capacité est atteinte ? Que deviennent les références vers les anciens éléments ?"
+      ],
+      "solution": "nomComplet : renvoyer std::string (par valeur, le compilateur évite la copie). enregistrer : modifier tout.front() APRÈS le push_back, ou garder un indice plutôt qu’une référence, ou reserve() avant.",
+      "caveat": null
+    },
+    {
+      "id": "dec-dis-espdu",
+      "unit": "sim-dis",
+      "kind": "decode",
+      "title": "Décoder l’en-tête d’un Entity State PDU",
+      "lang": "cpp",
+      "intro": "Lecture des premiers champs d’un ESPDU DIS (IEEE 1278.1) depuis un tampon UDP. Les décalages sont ceux de la norme ; le reste du PDU suit le même principe.",
+      "code": "uint16_t be16(const uint8_t* p) { return uint16_t(p[0] << 8 | p[1]); }\n\ndouble beDouble(const uint8_t* p) {\n    uint64_t v = 0;\n    for (int i = 0; i < 8; ++i) v = (v << 8) | p[i];\n    return std::bit_cast<double>(v);\n}\n\nstd::optional<EntityState> decoder(const uint8_t* buf, std::size_t n) {\n    if (n < 144) return std::nullopt;               // taille minimale d’un ESPDU\n    if (buf[2] != 1) return std::nullopt;           // type de PDU : 1 = Entity State\n    EntityState e;\n    e.version  = buf[0];\n    e.exercise = buf[1];\n    e.site     = be16(buf + 12);\n    e.app      = be16(buf + 14);\n    e.entity   = be16(buf + 16);\n    e.force    = buf[18];\n    e.kind     = buf[20];\n    e.domain   = buf[21];\n    e.x = beDouble(buf + 48);\n    e.y = beDouble(buf + 56);\n    e.z = beDouble(buf + 64);\n    return e;\n}",
+      "notes": [
+        {
+          "match": "uint16_t be16(const uint8_t* p)",
+          "title": "Lire 16 bits big-endian",
+          "explain": "Le premier octet est le poids fort : on le décale de 8 bits.",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "double beDouble(const uint8_t* p)",
+          "title": "Lire un double big-endian",
+          "explain": "On assemble les 8 octets dans l’ordre réseau dans un entier, puis std::bit_cast (C++20) réinterprète ces bits comme un double IEEE 754, sans comportement indéfini.",
+          "span": 5,
+          "line": 2
+        },
+        {
+          "match": "if (n < 144) return std::nullopt;",
+          "title": "Taille minimale",
+          "explain": "Un ESPDU sans paramètres d’articulation fait 144 octets. Toujours vérifier avant de lire un tampon venu du réseau.",
+          "span": 1,
+          "line": 9
+        },
+        {
+          "match": "if (buf[2] != 1)",
+          "title": "Type de PDU",
+          "explain": "Octet 2 de l’en-tête : 1 = Entity State. Les autres types (Fire, Detonation…) ont une autre structure.",
+          "span": 1,
+          "line": 10
+        },
+        {
+          "match": "e.version  = buf[0];",
+          "title": "En-tête commun (12 octets)",
+          "explain": "Version du protocole (7 pour IEEE 1278.1-2012), identifiant d’exercice, puis type, famille, horodatage, longueur.",
+          "span": 2,
+          "line": 12
+        },
+        {
+          "match": "e.site     = be16(buf + 12);",
+          "title": "Entity ID",
+          "explain": "Juste après l’en-tête : site, application, entité (3 × 16 bits).",
+          "span": 3,
+          "line": 14
+        },
+        {
+          "match": "e.force    = buf[18];",
+          "title": "Force ID",
+          "explain": "Le camp (1 = ami, 2 = adverse, 3 = neutre).",
+          "span": 1,
+          "line": 17
+        },
+        {
+          "match": "e.kind     = buf[20];",
+          "title": "Entity Type",
+          "explain": "Kind et domain, suivis de country (16 bits), category, subcategory, specific, extra.",
+          "span": 2,
+          "line": 18
+        },
+        {
+          "match": "e.x = beDouble(buf + 48);",
+          "title": "Position",
+          "explain": "Coordonnées géocentriques ECEF, en mètres, trois doubles big-endian.",
+          "span": 3,
+          "line": 20
+        }
+      ],
+      "caveat": "Décalages conformes à l’ESPDU IEEE 1278.1 ; l’exemple ne lit qu’une partie des champs et suppose un PDU sans articulations."
+    },
+    {
+      "id": "dbg-dis-read",
+      "unit": "sim-dis",
+      "kind": "debug",
+      "title": "Les entités qui apparaissent au milieu de l’océan",
+      "lang": "cpp",
+      "intro": "Le décodeur DIS place toutes les entités à des positions absurdes. Trouve les erreurs de lecture.",
+      "code": "std::optional<Pos> lirePosition(const std::vector<uint8_t>& pdu) {\n    if (pdu.size() < 72) return std::nullopt;\n    Pos p;\n    float x, y, z;\n    std::memcpy(&x, &pdu[48], 4);\n    std::memcpy(&y, &pdu[52], 4);\n    std::memcpy(&z, &pdu[56], 4);\n    p.x = x; p.y = y; p.z = z;\n    return p;\n}",
+      "bugs": [
+        {
+          "match": "float x, y, z;",
+          "explain": "La position d’un ESPDU est en doubles (8 octets chacun), pas en float : la taille et les décalages sont faux.",
+          "line": 3
+        },
+        {
+          "match": "std::memcpy(&x, &pdu[48], 4);",
+          "explain": "memcpy copie dans l’ordre natif (little-endian sur x86) alors que DIS est big-endian : les octets sont inversés.",
+          "line": 4
+        },
+        {
+          "match": "std::memcpy(&y, &pdu[52], 4);",
+          "explain": "Le y commence à l’octet 56 (48 + 8), pas 52 : conséquence de l’erreur de type.",
+          "line": 5
+        }
+      ],
+      "hints": [
+        "Quelle est la taille d’une coordonnée dans l’ESPDU ?",
+        "Dans quel ordre sont les octets sur le réseau ? Et en mémoire sur x86 ?"
+      ],
+      "solution": "Lire trois doubles big-endian aux octets 48, 56 et 64 (assemblage octet par octet + std::bit_cast<double>), après avoir vérifié la taille du PDU.",
+      "caveat": null
+    },
+    {
+      "id": "dec-hla-federate",
+      "unit": "sim-hla",
+      "kind": "decode",
+      "title": "Le cycle de vie d’un fédéré HLA",
+      "lang": "cpp",
+      "intro": "Un fédéré qui rejoint une fédération, publie un véhicule, met à jour sa position en avançant le temps logique.",
+      "code": "rtiAmb->connect(fedAmb, HLA_EVOKED);\nrtiAmb->createFederationExecution(L\"Exercice\", L\"RPR_FOM.xml\");\nrtiAmb->joinFederationExecution(L\"Simulateur\", L\"Exercice\");\n\nObjectClassHandle vehicule = rtiAmb->getObjectClassHandle(L\"HLAobjectRoot.BaseEntity.PhysicalEntity\");\nAttributeHandle position = rtiAmb->getAttributeHandle(vehicule, L\"Spatial\");\nAttributeHandleSet attrs{position};\nrtiAmb->publishObjectClassAttributes(vehicule, attrs);\nrtiAmb->subscribeObjectClassAttributes(vehicule, attrs);\n\nObjectInstanceHandle moi = rtiAmb->registerObjectInstance(vehicule);\n\nrtiAmb->enableTimeRegulation(lookahead);\nrtiAmb->enableTimeConstrained();\n\nwhile (enCours) {\n    AttributeHandleValueMap valeurs{{position, encoderSpatial(etat)}};\n    rtiAmb->updateAttributeValues(moi, valeurs, tag, tempsCourant + lookahead);\n    rtiAmb->timeAdvanceRequest(tempsCourant + pas);\n    while (!avanceAccordee) rtiAmb->evokeMultipleCallbacks(0.1, 1.0);\n}\n\n// Côté FederateAmbassador (callbacks appelés pendant evokeMultipleCallbacks)\nvoid discoverObjectInstance(ObjectInstanceHandle h, ObjectClassHandle, const std::wstring&) override;\nvoid reflectAttributeValues(ObjectInstanceHandle h, const AttributeHandleValueMap& v, ...) override;\nvoid timeAdvanceGrant(const LogicalTime& t) override { avanceAccordee = true; }",
+      "notes": [
+        {
+          "match": "rtiAmb->connect(fedAmb, HLA_EVOKED);",
+          "title": "Connexion à la RTI",
+          "explain": "Le fédéré parle à la RTI via le RTIambassador ; la RTI le rappelle via le FederateAmbassador. HLA_EVOKED : les callbacks ne sont livrés que quand on les « évoque ».",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "createFederationExecution",
+          "title": "Créer la fédération",
+          "explain": "Avec les modules FOM (ici le RPR FOM, qui reprend les notions de DIS). Le premier fédéré la crée, les suivants la rejoignent.",
+          "span": 1,
+          "line": 1
+        },
+        {
+          "match": "joinFederationExecution",
+          "title": "Rejoindre",
+          "explain": "Le fédéré devient membre et pourra utiliser les services.",
+          "span": 1,
+          "line": 2
+        },
+        {
+          "match": "getObjectClassHandle",
+          "title": "Handles",
+          "explain": "Les classes et attributs du FOM sont désignés par des handles obtenus par leur nom.",
+          "span": 2,
+          "line": 4
+        },
+        {
+          "match": "publishObjectClassAttributes",
+          "title": "Déclarer",
+          "explain": "Gestion des déclarations : je publie cet attribut de cette classe, et je m’abonne à celui des autres.",
+          "span": 2,
+          "line": 7
+        },
+        {
+          "match": "registerObjectInstance",
+          "title": "Enregistrer une instance",
+          "explain": "Mon véhicule devient une instance d’objet visible par les abonnés (ils recevront discoverObjectInstance).",
+          "span": 1,
+          "line": 10
+        },
+        {
+          "match": "enableTimeRegulation",
+          "title": "Gestion du temps",
+          "explain": "Régulateur : mes événements contraignent l’avance des autres (lookahead = délai minimal de mes futurs événements). Contraint : je ne reçois rien dans mon passé logique.",
+          "span": 2,
+          "line": 12
+        },
+        {
+          "match": "rtiAmb->updateAttributeValues",
+          "title": "Mettre à jour",
+          "explain": "Envoie la nouvelle valeur de l’attribut, horodatée en temps logique.",
+          "span": 1,
+          "line": 17
+        },
+        {
+          "match": "rtiAmb->timeAdvanceRequest",
+          "title": "Demander à avancer",
+          "explain": "Le fédéré demande à passer au pas suivant ; la RTI l’accordera quand c’est sûr pour toute la fédération.",
+          "span": 1,
+          "line": 18
+        },
+        {
+          "match": "evokeMultipleCallbacks",
+          "title": "Traiter les rappels",
+          "explain": "En mode HLA_EVOKED, c’est ici que la RTI appelle les méthodes du FederateAmbassador, dans MON thread.",
+          "span": 1,
+          "line": 19
+        },
+        {
+          "match": "void reflectAttributeValues",
+          "title": "Recevoir les mises à jour",
+          "explain": "Équivalent HLA de on_data_available : les nouvelles valeurs des instances auxquelles je suis abonné.",
+          "span": 1,
+          "line": 24
+        },
+        {
+          "match": "void timeAdvanceGrant",
+          "title": "Avance accordée",
+          "explain": "La RTI confirme qu’on peut passer au temps demandé.",
+          "span": 1,
+          "line": 25
+        }
+      ],
+      "caveat": "Proche de l’API C++ IEEE 1516-2010 (« HLA Evolved », rti1516e), très simplifiée : types, encodage et gestion d’erreurs omis."
+    },
+    {
+      "id": "dec-web-sse",
+      "unit": "web-browser",
+      "kind": "decode",
+      "title": "Recevoir en SSE, commander en HTTP",
+      "lang": "ts",
+      "intro": "Une IHM qui reçoit les mises à jour par Server-Sent Events et envoie ses commandes par des requêtes POST.",
+      "code": "const flux = new EventSource(\"https://passerelle.local/flux?topics=positions,alertes\");\n\nflux.addEventListener(\"position\", (ev) => {\n  const p = JSON.parse((ev as MessageEvent).data);\n  if (typeof p?.id !== \"string\") return;\n  afficherPosition(p);\n});\n\nflux.onerror = () => afficherEtat(\"Connexion perdue, reconnexion automatique…\");\n\nasync function envoyer(cmd: { type: string; valeur?: number }): Promise<void> {\n  const rep = await fetch(\"https://passerelle.local/commandes\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\", \"Authorization\": `Bearer ${jeton}` },\n    body: JSON.stringify(cmd),\n  });\n  if (!rep.ok) throw new Error(`commande refusée (${rep.status})`);\n}\n\n// Côté serveur, pour une page servie par https://ihm.local :\n// Access-Control-Allow-Origin: https://ihm.local\n// Access-Control-Allow-Headers: Content-Type, Authorization",
+      "notes": [
+        {
+          "match": "const flux = new EventSource(",
+          "title": "Ouvrir un flux SSE",
+          "explain": "Une seule requête HTTP qui reste ouverte ; le serveur envoie des événements texte. Unidirectionnel : serveur → navigateur.",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "flux.addEventListener(\"position\"",
+          "title": "Événements nommés",
+          "explain": "Le serveur peut nommer ses événements (event: position) ; on s’abonne par nom.",
+          "span": 1,
+          "line": 2
+        },
+        {
+          "match": "const p = JSON.parse((ev as MessageEvent).data);",
+          "title": "Données texte",
+          "explain": "SSE ne transporte que du texte : on parse du JSON.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "if (typeof p?.id !== \"string\") return;",
+          "title": "Valider",
+          "explain": "Toujours vérifier la forme reçue avant de l’utiliser.",
+          "span": 1,
+          "line": 4
+        },
+        {
+          "match": "flux.onerror",
+          "title": "Reconnexion intégrée",
+          "explain": "EventSource se reconnecte tout seul (et peut reprendre grâce à l’identifiant du dernier événement).",
+          "span": 1,
+          "line": 8
+        },
+        {
+          "match": "const rep = await fetch(",
+          "title": "Les commandes à part",
+          "explain": "SSE ne remonte rien : les commandes partent par des requêtes HTTP POST séparées.",
+          "span": 1,
+          "line": 11
+        },
+        {
+          "match": "\"Authorization\": `Bearer ${jeton}`",
+          "title": "Authentification",
+          "explain": "Une commande doit être authentifiée et autorisée côté serveur.",
+          "span": 1,
+          "line": 13
+        },
+        {
+          "match": "// Access-Control-Allow-Origin",
+          "title": "CORS",
+          "explain": "Page et passerelle ont des origines différentes : c’est le SERVEUR qui autorise l’origine et les en-têtes ; le navigateur applique.",
+          "span": 2,
+          "line": 20
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dbg-web-mixed",
+      "unit": "web-browser",
+      "kind": "debug",
+      "title": "L’IHM qui marche en local mais pas en production",
+      "lang": "ts",
+      "intro": "En développement (http://localhost) tout fonctionne. Déployée sur https://ihm.exercice.local, la page ne reçoit rien et les commandes échouent. Trouve pourquoi.",
+      "code": "const ws = new WebSocket(\"ws://passerelle.exercice.local:8080/flux\");\n\nws.onmessage = (ev) => {\n  const msg = JSON.parse(ev.data) as Mise;\n  carte.deplacer(msg.id, msg.x, msg.y);\n};\n\nasync function commander(type: string) {\n  await fetch(\"https://passerelle.exercice.local:8443/commande\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\" },\n    body: JSON.stringify({ type }),\n  });\n}\n// La passerelle ne renvoie aucun en-tête Access-Control-*.",
+      "bugs": [
+        {
+          "match": "const ws = new WebSocket(\"ws://",
+          "explain": "Page en HTTPS + WebSocket en ws:// non chiffré : le navigateur bloque (contenu mixte). Il faut wss://.",
+          "line": 0
+        },
+        {
+          "match": "const msg = JSON.parse(ev.data) as Mise;",
+          "explain": "as Mise ne valide rien : un message inattendu provoque des erreurs plus loin (et JSON.parse peut lancer).",
+          "line": 3
+        },
+        {
+          "match": "// La passerelle ne renvoie aucun en-tête Access-Control-*.",
+          "explain": "Origine différente (autre domaine / port) : sans Access-Control-Allow-Origin (et pré-vol pour Content-Type: application/json), le navigateur refuse la réponse.",
+          "line": 14
+        }
+      ],
+      "hints": [
+        "La page est en HTTPS : que dit la règle du contenu mixte ?",
+        "Page et passerelle ont-elles la même origine (schéma, hôte, port) ?",
+        "Qu’est-ce que as vérifie à l’exécution ?"
+      ],
+      "solution": "wss:// (TLS) pour la WebSocket ; côté passerelle, en-têtes CORS pour l’origine de l’IHM (et réponse aux requêtes OPTIONS) ; valider les messages (try / catch sur JSON.parse, contrôle de forme) avant de les utiliser.",
+      "caveat": null
+    },
+    {
+      "id": "dec-observer",
+      "unit": "arch-patterns",
+      "kind": "decode",
+      "title": "Un Observer avec désabonnement RAII",
+      "lang": "cpp",
+      "intro": "Un sujet qui notifie ses abonnés, avec un jeton qui désabonne automatiquement à sa destruction.",
+      "code": "template <typename Event>\nclass Subject {\npublic:\n    using Handler = std::function<void(const Event&)>;\n\n    class Subscription {\n    public:\n        Subscription(Subject* s, int id) : s_(s), id_(id) {}\n        ~Subscription() { if (s_) s_->remove(id_); }\n        Subscription(Subscription&& o) noexcept : s_(std::exchange(o.s_, nullptr)), id_(o.id_) {}\n        Subscription(const Subscription&) = delete;\n    private:\n        Subject* s_;\n        int id_;\n    };\n\n    [[nodiscard]] Subscription subscribe(Handler h) {\n        std::lock_guard<std::mutex> lk(m_);\n        handlers_.emplace(next_, std::move(h));\n        return Subscription(this, next_++);\n    }\n\n    void notify(const Event& e) {\n        std::vector<Handler> copie;\n        {\n            std::lock_guard<std::mutex> lk(m_);\n            for (auto& [id, h] : handlers_) copie.push_back(h);\n        }\n        for (auto& h : copie) h(e);\n    }\n\nprivate:\n    void remove(int id) { std::lock_guard<std::mutex> lk(m_); handlers_.erase(id); }\n    std::mutex m_;\n    std::map<int, Handler> handlers_;\n    int next_ = 0;\n};",
+      "notes": [
+        {
+          "match": "using Handler = std::function<void(const Event&)>;",
+          "title": "Le type d’abonné",
+          "explain": "N’importe quelle fonction ou lambda qui reçoit l’événement.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "class Subscription {",
+          "title": "Le jeton",
+          "explain": "Représente UN abonnement. Le désabonnement est lié à sa durée de vie (RAII).",
+          "span": 1,
+          "line": 5
+        },
+        {
+          "match": "~Subscription() { if (s_) s_->remove(id_); }",
+          "title": "Désabonnement automatique",
+          "explain": "Quand le jeton est détruit (fin de portée de l’abonné), l’abonnement disparaît : plus de callback vers un objet mort.",
+          "span": 1,
+          "line": 8
+        },
+        {
+          "match": "std::exchange(o.s_, nullptr)",
+          "title": "Déplacement",
+          "explain": "Le jeton est déplaçable (on peut le stocker dans l’abonné) ; la source vidée ne désabonne pas en mourant.",
+          "span": 1,
+          "line": 9
+        },
+        {
+          "match": "[[nodiscard]] Subscription subscribe",
+          "title": "[[nodiscard]]",
+          "explain": "Le compilateur avertit si on ignore le jeton : il serait détruit tout de suite, ce qui désabonnerait aussitôt.",
+          "span": 1,
+          "line": 16
+        },
+        {
+          "match": "std::vector<Handler> copie;",
+          "title": "Copier sous verrou",
+          "explain": "On copie la liste des abonnés sous verrou…",
+          "span": 5,
+          "line": 23
+        },
+        {
+          "match": "for (auto& h : copie) h(e);",
+          "title": "… et on appelle hors verrou",
+          "explain": "Un abonné qui se désabonne ou rappelle le sujet pendant la notification ne provoque pas de deadlock.",
+          "span": 1,
+          "line": 28
+        },
+        {
+          "match": "Subject* s_;",
+          "title": "Limite connue",
+          "explain": "Le jeton suppose que le sujet vit plus longtemps que lui. Sinon : weak_ptr vers le sujet.",
+          "span": 1,
+          "line": 12
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dbg-review-solid",
+      "unit": "arch-solid",
+      "kind": "debug",
+      "title": "Revue de code : la classe qui fait tout",
+      "lang": "cpp",
+      "intro": "Un collègue propose cette classe pour la passerelle. Fais la revue : touche les lignes qui posent un problème de conception ou de durée de vie.",
+      "code": "class IDiffuseur {\npublic:\n    virtual void diffuser(const Etat& e) = 0;\n};\n\nclass Passerelle {\npublic:\n    Passerelle() : reader_(42, \"Vehicles.Position\"), serveur_(8080) {\n        reader_.onData([this](const Position& p) {\n            std::string json = \"{\\\"id\\\":\" + std::to_string(p.id()) + \"}\";\n            for (auto& c : serveur_.clients()) c.envoyerBloquant(json);\n            std::ofstream(\"passerelle.log\", std::ios::app) << json << \"\\n\";\n        });\n    }\nprivate:\n    DdsReader<Position> reader_;\n    WsServer serveur_;\n};",
+      "bugs": [
+        {
+          "match": "class IDiffuseur {",
+          "explain": "Interface sans destructeur virtuel : détruire une implémentation via IDiffuseur* est un comportement indéfini. Ajouter virtual ~IDiffuseur() = default;",
+          "line": 0
+        },
+        {
+          "match": "Passerelle() : reader_(42, \"Vehicles.Position\"), serveur_(8080) {",
+          "explain": "La classe crée elle-même ses dépendances (DDS, serveur) avec des valeurs en dur : impossible à tester sans réseau. Les injecter (interfaces) et lire la configuration.",
+          "line": 7
+        },
+        {
+          "match": "for (auto& c : serveur_.clients()) c.envoyerBloquant(json);",
+          "explain": "Envoi bloquant à tous les clients dans le callback DDS : un client lent bloque le thread DDS. Passer par des files par client.",
+          "line": 10
+        },
+        {
+          "match": "std::ofstream(\"passerelle.log\", std::ios::app) << json << \"\\n\";",
+          "explain": "Ouvrir un fichier à chaque message dans le callback : lent, et une responsabilité de plus (journalisation) mélangée à la diffusion.",
+          "line": 11
+        },
+        {
+          "match": "DdsReader<Position> reader_;",
+          "explain": "Ordre des membres : reader_ est construit avant serveur_, mais son callback (lancé dans un thread DDS) peut utiliser serveur_ avant sa construction, et serveur_ est détruit avant reader_ alors que le callback peut encore tourner.",
+          "line": 15
+        }
+      ],
+      "hints": [
+        "Quelles responsabilités cette classe assume-t-elle ?",
+        "Comment testerais-tu la diffusion sans DDS ni réseau ?",
+        "Dans quel thread tourne le callback, et que fait-il de bloquant ?",
+        "Dans quel ordre les membres sont-ils construits et détruits ?"
+      ],
+      "solution": "Découper (source, convertisseur, diffuseur, sessions, journal), injecter les dépendances par interfaces avec destructeur virtuel, files par client, journal asynchrone, et déclarer le serveur AVANT le reader (détruit après).",
+      "caveat": null
+    },
+    {
+      "id": "dbg-weak-tests",
+      "unit": "qual-tests",
+      "kind": "debug",
+      "title": "Des tests qui ne prouvent rien",
+      "lang": "cpp",
+      "intro": "Ces trois tests passent toujours… même avec un convertisseur cassé. Trouve pourquoi chacun est inutile.",
+      "code": "TEST(Convert, AllerRetour) {\n    Entite e{12, \"LAND-12\", {1.0, 2.0, 0.0}};\n    Entite r = fromDds(toDds(e));\n    EXPECT_EQ(r.id, r.id);\n}\n\nTEST(Convert, Marquage) {\n    Entite e{3, \"AIR-03\", {0, 0, 500}};\n    EXPECT_FALSE(toDds(e).marking().empty());\n}\n\nTEST(Dds, Reception) {\n    Writer w(participant, \"T\", qos);\n    Reader r(participant, \"T\", qos, [&](auto&) { recu = true; });\n    w.write(echantillon);\n    std::this_thread::sleep_for(std::chrono::milliseconds(100));\n    EXPECT_TRUE(true);\n}",
+      "bugs": [
+        {
+          "match": "EXPECT_EQ(r.id, r.id);",
+          "explain": "Compare r à lui-même : toujours vrai. Il faut comparer à la valeur attendue (12), et tous les champs.",
+          "line": 3
+        },
+        {
+          "match": "EXPECT_FALSE(toDds(e).marking().empty());",
+          "explain": "Vérifie seulement que le marquage n’est pas vide : « XXXX » passerait. Comparer à \"AIR-03\".",
+          "line": 8
+        },
+        {
+          "match": "w.write(echantillon);",
+          "explain": "Écrit avant d’avoir attendu la découverte : la donnée peut ne jamais arriver.",
+          "line": 14
+        },
+        {
+          "match": "std::this_thread::sleep_for(std::chrono::milliseconds(100));",
+          "explain": "Délai fixe : test lent quand ça marche, instable sur une machine chargée. Attendre une condition avec échéance.",
+          "line": 15
+        },
+        {
+          "match": "EXPECT_TRUE(true);",
+          "explain": "N’affirme rien : il faudrait vérifier recu (et le contenu reçu).",
+          "line": 16
+        }
+      ],
+      "hints": [
+        "Pour chaque test : quel bug du code testé le ferait échouer ?",
+        "À quoi compare-t-on le résultat ? Est-ce une valeur indépendante ?"
+      ],
+      "solution": "Comparer à des valeurs attendues écrites en dur, tous champs ; attendre matched > 0 puis la réception avec une condition (condition_variable ou boucle avec échéance) ; vérifier ce qui a été reçu.",
+      "caveat": null
+    },
+    {
+      "id": "dec-latency",
+      "unit": "qual-perf",
+      "kind": "decode",
+      "title": "Mesurer une latence et ses percentiles",
+      "lang": "cpp",
+      "intro": "Instrumenter la passerelle : horodater chaque message à l’arrivée DDS, mesurer au moment de l’envoi, calculer p50 / p95 / p99.",
+      "code": "using Clock = std::chrono::steady_clock;\n\nstruct Mesure { Clock::time_point arrivee; };\n\nstd::vector<double> latencesMs;      // une valeur par message envoyé\nlatencesMs.reserve(100'000);\n\nvoid surArriveeDds(Message& m)  { m.mesure.arrivee = Clock::now(); }\n\nvoid surEnvoi(const Message& m) {\n    auto d = Clock::now() - m.mesure.arrivee;\n    latencesMs.push_back(std::chrono::duration<double, std::milli>(d).count());\n}\n\ndouble percentile(std::vector<double> v, double p) {\n    if (v.empty()) return 0.0;\n    std::size_t k = static_cast<std::size_t>(p / 100.0 * (v.size() - 1));\n    std::nth_element(v.begin(), v.begin() + k, v.end());\n    return v[k];\n}\n\nvoid rapport() {\n    std::cout << \"n=\" << latencesMs.size()\n              << \" p50=\" << percentile(latencesMs, 50)\n              << \" p95=\" << percentile(latencesMs, 95)\n              << \" p99=\" << percentile(latencesMs, 99) << \" ms\\n\";\n}",
+      "notes": [
+        {
+          "match": "using Clock = std::chrono::steady_clock;",
+          "title": "Horloge monotone",
+          "explain": "steady_clock ne recule jamais (pas d’ajustement NTP) : c’est la bonne horloge pour mesurer des durées dans un même processus.",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "latencesMs.reserve(100'000);",
+          "title": "Éviter de fausser la mesure",
+          "explain": "Réserver évite des réallocations pendant la mesure.",
+          "span": 1,
+          "line": 5
+        },
+        {
+          "match": "void surArriveeDds(Message& m)",
+          "title": "Point de départ",
+          "explain": "On horodate dès l’arrivée dans le callback DDS.",
+          "span": 1,
+          "line": 7
+        },
+        {
+          "match": "auto d = Clock::now() - m.mesure.arrivee;",
+          "title": "Durée",
+          "explain": "Différence de deux time_point = une durée ; on la convertit en millisecondes décimales.",
+          "span": 2,
+          "line": 10
+        },
+        {
+          "match": "double percentile(std::vector<double> v, double p)",
+          "title": "Copie volontaire",
+          "explain": "v est passé par valeur : nth_element réordonne la copie, pas les données d’origine.",
+          "span": 1,
+          "line": 14
+        },
+        {
+          "match": "std::nth_element",
+          "title": "Sélection en O(n)",
+          "explain": "Place le k-ième plus petit élément à sa place sans trier tout le tableau (plus rapide qu’un tri complet en O(n log n)).",
+          "span": 1,
+          "line": 17
+        },
+        {
+          "match": "void rapport()",
+          "title": "Rapporter",
+          "explain": "Toujours donner n (le nombre de mesures) avec les percentiles, et les conditions de l’essai.",
+          "span": 1,
+          "line": 21
+        }
+      ],
+      "caveat": null
     }
   ]
 }

@@ -1,0 +1,1076 @@
+{
+  "schemaVersion": 1,
+  "terms": [
+    {
+      "term": "Adapter",
+      "short": "Pattern qui traduit une interface ou un format en un autre.",
+      "detail": "Ex. échantillon DDS → modèle → JSON.",
+      "confusion": "Différent de Facade, qui simplifie.",
+      "related": [
+        "Facade"
+      ],
+      "unit": "arch-patterns"
+    },
+    {
+      "term": "async / await",
+      "short": "Syntaxe pour écrire du code asynchrone de façon séquentielle.",
+      "detail": "await suspend la fonction sans bloquer le thread.",
+      "confusion": "forEach n’attend pas des callbacks async.",
+      "related": [
+        "Promise"
+      ],
+      "unit": "web-async"
+    },
+    {
+      "term": "Backpressure",
+      "short": "Ce qu’on fait quand le consommateur ne suit pas le producteur.",
+      "detail": "Bloquer, rejeter, écraser l’ancien, coalescer par clé : chaque choix perd quelque chose.",
+      "confusion": "Agrandir la file n’est pas une stratégie.",
+      "related": [
+        "Producteur / consommateur",
+        "Coalescence"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "Boucle d’événements",
+      "short": "Mécanisme qui exécute le JavaScript : synchrone, puis microtâches, puis une tâche.",
+      "detail": "Un seul thread : un calcul long bloque tout.",
+      "confusion": "setTimeout(…, 0) n’est pas immédiat.",
+      "related": [
+        "Microtâche",
+        "Promise"
+      ],
+      "unit": "web-async"
+    },
+    {
+      "term": "Cadre de pile",
+      "short": "Bloc de pile créé à chaque appel de fonction pour ses paramètres et locales.",
+      "detail": "Dépilé au retour : ses variables cessent d’exister.",
+      "confusion": "Renvoyer l’adresse d’une locale = pointeur vers un cadre détruit.",
+      "related": [
+        "Pile (stack)",
+        "Pointeur pendant"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "Callback",
+      "short": "Fonction confiée à un autre composant, qui l’appellera plus tard.",
+      "detail": "Souvent une lambda dans une std::function.",
+      "confusion": "Vérifier QUEL thread l’appelle et la durée de vie de ce qu’elle capture.",
+      "related": [
+        "Listener",
+        "Capture par référence"
+      ],
+      "unit": "arch-patterns"
+    },
+    {
+      "term": "Capture par référence",
+      "short": "Lambda [&] qui accède aux variables d’origine, pas à des copies.",
+      "detail": "Dangereuse si la lambda survit aux variables capturées.",
+      "confusion": "[this] capture un pointeur, pas une copie de l’objet.",
+      "related": [
+        "Pointeur pendant",
+        "Callback"
+      ],
+      "unit": "arch-patterns"
+    },
+    {
+      "term": "CDR",
+      "short": "Format binaire de sérialisation utilisé par DDS.",
+      "detail": "Défini par l’OMG ; gère l’alignement et l’endianness.",
+      "confusion": "Différent de JSON (texte) et de Protobuf.",
+      "related": [
+        "IDL"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "Clé (@key)",
+      "short": "Champ(s) IDL qui identifient l’instance.",
+      "detail": "Peut être composée (ex. site, application, entité).",
+      "confusion": "Ce n’est pas un index de tableau.",
+      "related": [
+        "Instance"
+      ],
+      "unit": "dds-instances"
+    },
+    {
+      "term": "Coalescence",
+      "short": "Ne garder que la dernière valeur par clé dans une file saturée.",
+      "detail": "Naturel pour des états (positions), interdit pour des commandes.",
+      "confusion": "Ce n’est pas une compression : on perd des états intermédiaires.",
+      "related": [
+        "Backpressure"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "Cohésion",
+      "short": "Degré auquel un module a une seule raison d’exister.",
+      "detail": "Forte cohésion = responsabilité claire.",
+      "confusion": "Une grosse classe peut être peu cohésive.",
+      "related": [
+        "Couplage"
+      ],
+      "unit": "arch-solid"
+    },
+    {
+      "term": "Complément à deux",
+      "short": "Représentation des entiers signés (imposée depuis C++20).",
+      "detail": "Le bit de poids fort indique le signe.",
+      "confusion": "Le débordement signé reste un comportement indéfini.",
+      "related": [
+        "Débordement"
+      ],
+      "unit": "net-binary"
+    },
+    {
+      "term": "Comportement indéfini",
+      "short": "Situation où la norme C++ n’impose rien : tout peut arriver.",
+      "detail": "Le compilateur peut supposer qu’il n’arrive jamais et optimiser en conséquence.",
+      "confusion": "« Ça marche chez moi » ne prouve rien.",
+      "related": [
+        "Data race",
+        "Use-after-free"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "condition_variable",
+      "short": "Permet à un thread de dormir jusqu’à ce qu’une condition soit vraie.",
+      "detail": "wait(unique_lock, prédicat) ; notify_one / notify_all.",
+      "confusion": "Sans prédicat : réveils intempestifs et notifications perdues.",
+      "related": [
+        "unique_lock",
+        "Producteur / consommateur"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "Constructeur de déplacement",
+      "short": "Constructeur T(T&&) qui vole les ressources de la source et la vide.",
+      "detail": "Marqué noexcept pour que std::vector l’utilise lors d’une réallocation.",
+      "confusion": "Oublier de vider la source = double libération.",
+      "related": [
+        "std::move"
+      ],
+      "unit": "cpp-move"
+    },
+    {
+      "term": "Copie superficielle",
+      "short": "Copie qui duplique un pointeur sans dupliquer la ressource pointée.",
+      "detail": "C’est la copie générée par défaut pour un membre pointeur brut.",
+      "confusion": "Différente de la copie profonde, qui duplique la ressource.",
+      "related": [
+        "Règle de 0 / 3 / 5"
+      ],
+      "unit": "cpp-move"
+    },
+    {
+      "term": "CORS",
+      "short": "Mécanisme par lequel un serveur autorise des appels depuis une autre origine.",
+      "detail": "En-têtes Access-Control-Allow-* renvoyés par le serveur ; pré-vol OPTIONS.",
+      "confusion": "Ce n’est pas une protection du serveur : c’est le navigateur qui applique.",
+      "related": [
+        "Same-origin"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "Couplage",
+      "short": "Degré de dépendance d’un module aux détails d’un autre.",
+      "detail": "On le réduit avec des interfaces et l’injection de dépendances.",
+      "confusion": "Opposé de la cohésion ? Non : on vise couplage faible ET cohésion forte.",
+      "related": [
+        "Cohésion",
+        "Injection de dépendances"
+      ],
+      "unit": "arch-solid"
+    },
+    {
+      "term": "Coût amorti",
+      "short": "Coût moyen par opération sur une longue suite d’opérations.",
+      "detail": "push_back d’un vector : O(1) amorti.",
+      "confusion": "Une opération isolée peut coûter O(n).",
+      "related": [
+        "Notation O"
+      ],
+      "unit": "algo-bigo"
+    },
+    {
+      "term": "Cycle de références",
+      "short": "Deux objets qui se possèdent mutuellement par shared_ptr.",
+      "detail": "Les compteurs ne tombent jamais à 0 : fuite.",
+      "confusion": "Ce n’est pas détecté automatiquement en C++.",
+      "related": [
+        "weak_ptr"
+      ],
+      "unit": "cpp-smart"
+    },
+    {
+      "term": "Data race",
+      "short": "Accès concurrents non synchronisés à une même donnée, dont au moins une écriture.",
+      "detail": "Comportement indéfini en C++.",
+      "confusion": "Différente d’une « race condition » logique, qui peut exister même sans data race.",
+      "related": [
+        "Mutex",
+        "std::atomic"
+      ],
+      "unit": "conc-race"
+    },
+    {
+      "term": "DataReader",
+      "short": "Entité qui reçoit les échantillons d’un topic.",
+      "detail": "Créé par un Subscriber ; QoS « demandées » ; listener ou WaitSet.",
+      "confusion": "take retire, read laisse.",
+      "related": [
+        "DataWriter",
+        "Listener"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "DataWriter",
+      "short": "Entité qui écrit des échantillons sur un topic.",
+      "detail": "Créé par un Publisher ; porte ses QoS « offertes ».",
+      "confusion": "Le Topic, lui, n’envoie rien.",
+      "related": [
+        "DataReader",
+        "QoS"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "DDS",
+      "short": "Data Distribution Service : norme OMG de publication / abonnement centré données.",
+      "detail": "Sans broker ; découverte automatique ; QoS riches ; protocole DDSI-RTPS.",
+      "confusion": "Ce n’est pas un serveur de messages comme MQTT.",
+      "related": [
+        "DDSI-RTPS",
+        "QoS"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "DDSI-RTPS",
+      "short": "Protocole réseau standard de DDS (UDP par défaut).",
+      "detail": "Permet l’interopérabilité entre implémentations.",
+      "confusion": "RTPS n’est pas une implémentation : c’est un protocole.",
+      "related": [
+        "DDS",
+        "Découverte"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "Dead reckoning",
+      "short": "Extrapolation de la position entre deux mises à jour.",
+      "detail": "L’émetteur ne renvoie un PDU que sur dépassement de seuil ou heartbeat.",
+      "confusion": "Réduit le trafic, pas la précision perçue si bien réglé.",
+      "related": [
+        "Entity State PDU"
+      ],
+      "unit": "sim-dis"
+    },
+    {
+      "term": "DEADLINE",
+      "short": "Période maximale attendue entre deux mises à jour d’une instance.",
+      "detail": "Le lecteur est notifié en cas de dépassement (donnée périmée).",
+      "confusion": "Ne fait pas expirer les données (c’est LIFESPAN).",
+      "related": [
+        "LIFESPAN"
+      ],
+      "unit": "dds-qos2"
+    },
+    {
+      "term": "Deadlock",
+      "short": "Blocage définitif : chaque thread attend un verrou tenu par un autre.",
+      "detail": "Éviter : ordre global, scoped_lock, pas de code inconnu sous verrou.",
+      "confusion": "Différent d’une famine (un thread n’obtient jamais la ressource).",
+      "related": [
+        "Mutex",
+        "scoped_lock"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "DIS",
+      "short": "Distributed Interactive Simulation (IEEE 1278) : simulateurs qui échangent des PDU binaires en UDP.",
+      "detail": "Pas de serveur ; version 7 = IEEE 1278.1-2012.",
+      "confusion": "Pas de gestion du temps logique (contrairement à HLA).",
+      "related": [
+        "PDU",
+        "Dead reckoning"
+      ],
+      "unit": "sim-dis"
+    },
+    {
+      "term": "dispose",
+      "short": "Signale qu’une instance n’existe plus.",
+      "detail": "Les lecteurs voient NOT_ALIVE_DISPOSED.",
+      "confusion": "Différent de la destruction du writer (NOT_ALIVE_NO_WRITERS).",
+      "related": [
+        "Instance"
+      ],
+      "unit": "dds-instances"
+    },
+    {
+      "term": "Domaine",
+      "short": "Numéro qui isole un ensemble de participants DDS.",
+      "detail": "Deux domaines différents ne se voient jamais.",
+      "confusion": "Ce n’est pas un nom de réseau ou d’hôte.",
+      "related": [
+        "DomainParticipant"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "DomainParticipant",
+      "short": "Présence d’une application dans un domaine ; crée les autres entités.",
+      "detail": "Un par domaine et par application, en général.",
+      "confusion": "Ce n’est pas un utilisateur ou un client.",
+      "related": [
+        "Domaine",
+        "Topic"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "Débit",
+      "short": "Quantité traitée par unité de temps.",
+      "detail": "Messages ou octets par seconde.",
+      "confusion": "Regrouper augmente le débit mais aussi la latence.",
+      "related": [
+        "Latence"
+      ],
+      "unit": "qual-perf"
+    },
+    {
+      "term": "Débordement",
+      "short": "Résultat hors de la plage du type.",
+      "detail": "Non signé : modulo 2^n (défini) ; signé : indéfini.",
+      "confusion": "Le compilateur peut supprimer un test qui suppose un débordement signé.",
+      "related": [
+        "Complément à deux"
+      ],
+      "unit": "net-binary"
+    },
+    {
+      "term": "Découverte",
+      "short": "Mécanisme par lequel les participants et endpoints DDS se trouvent.",
+      "detail": "SPDP (participants) puis SEDP (writers / readers), en multicast par défaut.",
+      "confusion": "Elle prend du temps : écrire trop tôt peut perdre la donnée.",
+      "related": [
+        "Matched"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "Endianness",
+      "short": "Ordre des octets d’une valeur en mémoire ou sur le réseau.",
+      "detail": "Big-endian = poids fort d’abord (ordre réseau, DIS) ; x86 = little-endian.",
+      "confusion": "Ne concerne pas l’ordre des bits dans un octet.",
+      "related": [
+        "Ordre réseau"
+      ],
+      "unit": "net-binary"
+    },
+    {
+      "term": "Entity State PDU",
+      "short": "PDU DIS qui décrit l’état d’une entité.",
+      "detail": "Id, camp, type, position ECEF, vitesse, orientation, apparence, marquage.",
+      "confusion": "L’Entity Type décrit la nature, pas l’identité.",
+      "related": [
+        "PDU",
+        "Dead reckoning"
+      ],
+      "unit": "sim-dis"
+    },
+    {
+      "term": "Facade",
+      "short": "Pattern qui offre une interface simple devant un sous-système complexe.",
+      "detail": "Ex. bibliothèque haut niveau au-dessus de DDS.",
+      "confusion": "Ne supprime pas la complexité, la cache.",
+      "related": [
+        "Adapter"
+      ],
+      "unit": "arch-patterns"
+    },
+    {
+      "term": "Fake",
+      "short": "Implémentation simplifiée d’une interface pour les tests.",
+      "detail": "Ex. source d’entités qui produit des événements contrôlés.",
+      "confusion": "Différent d’un mock, qui vérifie surtout les appels reçus.",
+      "related": [
+        "Injection de dépendances"
+      ],
+      "unit": "qual-tests"
+    },
+    {
+      "term": "FOM",
+      "short": "Federation Object Model : ce que partage une fédération HLA.",
+      "detail": "Classes d’objets / attributs, interactions / paramètres (format OMT).",
+      "confusion": "Le SOM décrit un seul fédéré.",
+      "related": [
+        "HLA",
+        "RPR FOM"
+      ],
+      "unit": "sim-hla"
+    },
+    {
+      "term": "Framing",
+      "short": "Délimiter les messages dans un flux (préfixe de longueur, délimiteur).",
+      "detail": "Indispensable sur TCP.",
+      "confusion": "Un recv ne correspond pas à un message.",
+      "related": [
+        "TCP"
+      ],
+      "unit": "net-tcpudp"
+    },
+    {
+      "term": "Fuite mémoire",
+      "short": "Bloc du tas que plus personne ne peut libérer.",
+      "detail": "Dans un service qui tourne longtemps, la mémoire grossit sans fin.",
+      "confusion": "Ce n’est pas un plantage : souvent invisible au début.",
+      "related": [
+        "RAII"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "gRPC-Web",
+      "short": "Variante de gRPC pour navigateur, via un proxy.",
+      "detail": "Unaire et streaming serveur ; pas de streaming client ni bidirectionnel.",
+      "confusion": "Pas utilisable sans proxy (ex. Envoy).",
+      "related": [
+        "WebSocket"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "HLA",
+      "short": "High Level Architecture (IEEE 1516) : fédération de simulateurs via une RTI.",
+      "detail": "FOM / SOM ; objets et interactions ; gestion du temps.",
+      "confusion": "La RTI n’est pas un simulateur maître.",
+      "related": [
+        "RTI",
+        "FOM"
+      ],
+      "unit": "sim-hla"
+    },
+    {
+      "term": "IDL",
+      "short": "Langage de description des types, indépendant du langage.",
+      "detail": "Un générateur (fastddsgen, idlc) produit les classes et la sérialisation CDR.",
+      "confusion": "Ce n’est pas une configuration de QoS.",
+      "related": [
+        "CDR"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "Injection de dépendances",
+      "short": "Fournir ses dépendances à un objet de l’extérieur (souvent par le constructeur).",
+      "detail": "Permet de tester avec des fakes.",
+      "confusion": "Pas besoin d’un framework.",
+      "related": [
+        "Couplage",
+        "Fake"
+      ],
+      "unit": "arch-solid"
+    },
+    {
+      "term": "Instance",
+      "short": "Ensemble des données ayant la même valeur de clé (@key).",
+      "detail": "Un véhicule, un capteur ; l’historique se compte par instance.",
+      "confusion": "Différente d’un échantillon.",
+      "related": [],
+      "unit": "dds-instances"
+    },
+    {
+      "term": "Jitter",
+      "short": "Variation de la latence.",
+      "detail": "Visible comme des saccades dans une IHM temps réel.",
+      "confusion": "Une latence moyenne faible peut cacher un jitter fort.",
+      "related": [
+        "Latence"
+      ],
+      "unit": "qual-perf"
+    },
+    {
+      "term": "KEEP_ALL",
+      "short": "Historique : tout garder jusqu’à livraison, dans les limites de ressources.",
+      "detail": "Avec un lecteur lent, write() peut bloquer puis échouer.",
+      "confusion": "Ce n’est pas un stockage persistant.",
+      "related": [
+        "Backpressure",
+        "RESOURCE_LIMITS"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "KEEP_LAST",
+      "short": "Historique : garder les n derniers échantillons par instance.",
+      "detail": "KEEP_LAST 1 = dernier état de chaque entité.",
+      "confusion": "La profondeur est par INSTANCE, pas globale.",
+      "related": [
+        "KEEP_ALL"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "Latence",
+      "short": "Temps pour qu’un message aille de A à B.",
+      "detail": "À mesurer en percentiles, pas seulement en moyenne.",
+      "confusion": "Différente du débit.",
+      "related": [
+        "Débit",
+        "Percentile"
+      ],
+      "unit": "qual-perf"
+    },
+    {
+      "term": "LIFESPAN",
+      "short": "Durée de validité d’un échantillon.",
+      "detail": "Passé ce délai, il est retiré des caches.",
+      "confusion": "Ne détecte pas un writer mort (c’est LIVELINESS).",
+      "related": [
+        "DEADLINE",
+        "LIVELINESS"
+      ],
+      "unit": "dds-qos2"
+    },
+    {
+      "term": "Listener",
+      "short": "Objet dont DDS appelle les méthodes sur événement (données, deadline…).",
+      "detail": "Exécuté dans un thread interne du middleware : doit être court.",
+      "confusion": "Ce n’est pas ton thread : protège ce qu’il partage.",
+      "related": [
+        "WaitSet",
+        "Callback"
+      ],
+      "unit": "dds-instances"
+    },
+    {
+      "term": "LIVELINESS",
+      "short": "Comment détecter qu’un writer est toujours vivant.",
+      "detail": "AUTOMATIC / MANUAL ; lease_duration.",
+      "confusion": "Différente de DEADLINE, qui concerne les données.",
+      "related": [
+        "LIFESPAN"
+      ],
+      "unit": "dds-qos2"
+    },
+    {
+      "term": "lock_guard",
+      "short": "Objet RAII qui verrouille un mutex à sa construction et le relâche à sa destruction.",
+      "detail": "Ne peut pas être déverrouillé avant la fin de portée.",
+      "confusion": "Ne crée pas de mutex : il en verrouille un existant.",
+      "related": [
+        "unique_lock",
+        "RAII"
+      ],
+      "unit": "conc-race"
+    },
+    {
+      "term": "Matched",
+      "short": "État d’un writer et d’un reader associés.",
+      "detail": "current_count dans les statuts de publication / abonnement.",
+      "confusion": "Premier réflexe quand « rien ne passe ».",
+      "related": [
+        "QoS RxO",
+        "Découverte"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "Microtâche",
+      "short": "Tâche prioritaire (réactions de Promise, suite d’un await).",
+      "detail": "Toutes exécutées avant la tâche suivante.",
+      "confusion": "Une boucle de microtâches peut bloquer l’affichage.",
+      "related": [
+        "Boucle d’événements"
+      ],
+      "unit": "web-async"
+    },
+    {
+      "term": "MQTT",
+      "short": "Protocole pub / sub via un broker central, QoS 0 / 1 / 2.",
+      "detail": "Léger, IoT ; dans le navigateur via WebSocket.",
+      "confusion": "Ses QoS n’ont rien à voir avec celles de DDS.",
+      "related": [
+        "DDS"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "Multicast",
+      "short": "Un envoi reçu par tous les membres d’un groupe.",
+      "detail": "UDP ; souvent filtré hors du réseau local.",
+      "confusion": "N’ajoute ni fiabilité ni ordre.",
+      "related": [
+        "UDP"
+      ],
+      "unit": "net-tcpudp"
+    },
+    {
+      "term": "Mutex",
+      "short": "Verrou d’exclusion mutuelle : une seule section critique à la fois.",
+      "detail": "S’utilise via lock_guard / unique_lock / scoped_lock (RAII).",
+      "confusion": "Il protège une donnée seulement si TOUS les accès le prennent.",
+      "related": [
+        "lock_guard",
+        "Deadlock"
+      ],
+      "unit": "conc-race"
+    },
+    {
+      "term": "Notation O",
+      "short": "Ordre de croissance du coût en fonction de la taille n.",
+      "detail": "O(1), O(log n), O(n), O(n log n), O(n²) ; constantes ignorées.",
+      "confusion": "Ne dit rien du temps absolu pour un petit n.",
+      "related": [
+        "Coût amorti"
+      ],
+      "unit": "algo-bigo"
+    },
+    {
+      "term": "Observer",
+      "short": "Pattern où des abonnés sont notifiés des événements d’un sujet.",
+      "detail": "Gérer le désabonnement, le thread et la durée de vie.",
+      "confusion": "Base du pub / sub, mais local au processus.",
+      "related": [
+        "Callback"
+      ],
+      "unit": "arch-patterns"
+    },
+    {
+      "term": "Ordre réseau",
+      "short": "Big-endian, l’ordre conventionnel des protocoles réseau.",
+      "detail": "htons / htonl / ntohs / ntohl convertissent.",
+      "confusion": "memcpy ne convertit pas.",
+      "related": [
+        "Endianness"
+      ],
+      "unit": "net-binary"
+    },
+    {
+      "term": "Padding",
+      "short": "Octets de remplissage insérés pour aligner les champs d’une struct.",
+      "detail": "sizeof peut dépasser la somme des champs.",
+      "confusion": "Une raison de ne jamais envoyer une struct brute.",
+      "related": [
+        "Sérialisation"
+      ],
+      "unit": "net-binary"
+    },
+    {
+      "term": "PDU",
+      "short": "Protocol Data Unit : message DIS de structure fixe.",
+      "detail": "En-tête commun + champs selon le type (Entity State, Fire, Detonation…).",
+      "confusion": "Big-endian sur le réseau.",
+      "related": [
+        "Entity State PDU"
+      ],
+      "unit": "sim-dis"
+    },
+    {
+      "term": "Percentile",
+      "short": "Valeur sous laquelle se trouve une fraction des mesures (p50, p95, p99).",
+      "detail": "p99 révèle les pics que la moyenne cache.",
+      "confusion": "p99 n’est pas « la latence de 99 messages ».",
+      "related": [
+        "Latence"
+      ],
+      "unit": "qual-perf"
+    },
+    {
+      "term": "Pile (stack)",
+      "short": "Zone mémoire des variables locales, gérée automatiquement par cadres d’appel.",
+      "detail": "Allocation quasi gratuite ; libération à la sortie de portée ; quelques Mo par thread.",
+      "confusion": "Ce n’est pas la structure std::stack.",
+      "related": [
+        "Tas (heap)",
+        "Cadre de pile"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "Pointeur pendant",
+      "short": "Pointeur ou référence vers un objet déjà détruit.",
+      "detail": "L’utiliser est un comportement indéfini.",
+      "confusion": "Il garde une adresse plausible : le bug n’est pas toujours visible.",
+      "related": [
+        "Use-after-free",
+        "Capture par référence"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "Producteur / consommateur",
+      "short": "Découpler production et traitement par une file partagée.",
+      "detail": "La file doit être protégée et bornée.",
+      "confusion": "Une file non bornée cache le problème jusqu’à la saturation mémoire.",
+      "related": [
+        "Backpressure"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "Promise",
+      "short": "Objet représentant un résultat futur : en attente, tenue ou rompue.",
+      "detail": "Une fonction async renvoie toujours une Promise.",
+      "confusion": "Un try / catch sans await n’attrape pas son rejet.",
+      "related": [
+        "async / await"
+      ],
+      "unit": "web-async"
+    },
+    {
+      "term": "QoS",
+      "short": "Réglages qui décident comment les données circulent.",
+      "detail": "Fiabilité, durabilité, historique, deadline, liveliness, lifespan, ressources…",
+      "confusion": "Partir du besoin métier, pas des valeurs par défaut.",
+      "related": [
+        "QoS RxO"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "QoS RxO",
+      "short": "Règle requested / offered : ce que demande le lecteur doit être ≤ ce qu’offre le writer.",
+      "detail": "Sinon pas d’association, souvent sans erreur visible.",
+      "confusion": "Ne concerne pas toutes les QoS (ex. history n’est pas RxO).",
+      "related": [
+        "Matched",
+        "QoS"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "RAII",
+      "short": "Lier une ressource à la durée de vie d’un objet : acquise au constructeur, libérée au destructeur.",
+      "detail": "Fonctionne même quand une exception traverse (déroulement de pile).",
+      "confusion": "Ce n’est pas réservé à la mémoire : fichiers, verrous, sockets.",
+      "related": [
+        "unique_ptr",
+        "lock_guard"
+      ],
+      "unit": "cpp-smart"
+    },
+    {
+      "term": "RELIABLE / BEST_EFFORT",
+      "short": "Fiabilité : retransmettre les pertes, ou non.",
+      "detail": "BEST_EFFORT pour l’état très fréquent ; RELIABLE pour commandes et alertes.",
+      "confusion": "RELIABLE ne garantit pas l’EXÉCUTION d’une commande.",
+      "related": [
+        "QoS"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "RESOURCE_LIMITS",
+      "short": "Bornes mémoire : max_samples, max_instances, max_samples_per_instance.",
+      "detail": "À combiner avec l’historique.",
+      "confusion": "Les dépasser peut bloquer le writer en KEEP_ALL.",
+      "related": [
+        "KEEP_ALL"
+      ],
+      "unit": "dds-qos2"
+    },
+    {
+      "term": "RPR FOM",
+      "short": "FOM de référence qui reprend les notions de DIS en HLA.",
+      "detail": "Facilite les passerelles DIS ↔ HLA.",
+      "confusion": "Ce n’est pas une conversion automatique : la passerelle reste à écrire.",
+      "related": [
+        "FOM",
+        "DIS"
+      ],
+      "unit": "sim-hla"
+    },
+    {
+      "term": "RTI",
+      "short": "Run-Time Infrastructure : logiciel qui fournit les services HLA.",
+      "detail": "Fédérations, déclarations, objets, propriété, temps, distribution.",
+      "confusion": "Les fédérés ne communiquent pas directement entre eux.",
+      "related": [
+        "HLA"
+      ],
+      "unit": "sim-hla"
+    },
+    {
+      "term": "Règle de 0 / 3 / 5",
+      "short": "Décider explicitement des fonctions spéciales d’une classe.",
+      "detail": "0 : membres RAII, rien à écrire. 5 : ressource brute → destructeur, copies, déplacements.",
+      "confusion": "La règle de 3 est l’ancienne version, sans le déplacement.",
+      "related": [
+        "RAII",
+        "Copie superficielle"
+      ],
+      "unit": "cpp-move"
+    },
+    {
+      "term": "Same-origin",
+      "short": "Politique du navigateur : une page n’accède librement qu’à sa propre origine.",
+      "detail": "Origine = schéma + hôte + port.",
+      "confusion": "Un port différent = une autre origine.",
+      "related": [
+        "CORS"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "scoped_lock",
+      "short": "Verrou RAII qui prend plusieurs mutex ensemble sans interblocage (C++17).",
+      "detail": "Utilise l’algorithme de std::lock.",
+      "confusion": "Avec un seul mutex, il équivaut à lock_guard.",
+      "related": [
+        "Deadlock"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "shared_ptr",
+      "short": "Pointeur intelligent à propriété partagée, avec compteur de références.",
+      "detail": "L’objet est détruit quand le dernier shared_ptr disparaît ; compteur atomique.",
+      "confusion": "Ne protège pas l’OBJET pointé des data races, seulement le compteur.",
+      "related": [
+        "weak_ptr",
+        "Cycle de références"
+      ],
+      "unit": "cpp-smart"
+    },
+    {
+      "term": "SOLID",
+      "short": "Cinq principes de conception orientée objet.",
+      "detail": "Responsabilité unique, ouvert / fermé, Liskov, ségrégation des interfaces, inversion des dépendances.",
+      "confusion": "Des guides, pas des lois.",
+      "related": [
+        "Couplage"
+      ],
+      "unit": "arch-solid"
+    },
+    {
+      "term": "SSE",
+      "short": "Server-Sent Events : flux texte du serveur vers le navigateur sur HTTP.",
+      "detail": "Reconnexion automatique ; commandes par requêtes séparées.",
+      "confusion": "Unidirectionnel.",
+      "related": [
+        "WebSocket"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "std::atomic",
+      "short": "Type dont les opérations individuelles sont indivisibles entre threads.",
+      "detail": "fetch_add, compare_exchange… ; utile pour compteurs et drapeaux.",
+      "confusion": "Deux opérations atomiques successives ne forment pas un tout atomique.",
+      "related": [
+        "Data race"
+      ],
+      "unit": "conc-race"
+    },
+    {
+      "term": "std::move",
+      "short": "Cast vers une référence rvalue (T&&) qui permet de choisir le déplacement.",
+      "detail": "Il ne déplace rien lui-même : c’est le constructeur de déplacement qui agit.",
+      "confusion": "Après std::move(x), x est valide mais non spécifié.",
+      "related": [
+        "Constructeur de déplacement"
+      ],
+      "unit": "cpp-move"
+    },
+    {
+      "term": "Strategy",
+      "short": "Pattern qui rend un comportement interchangeable derrière une interface.",
+      "detail": "Ex. politique de saturation d’une file.",
+      "confusion": "Différent d’un switch : on étend sans modifier.",
+      "related": [],
+      "unit": "arch-patterns"
+    },
+    {
+      "term": "Sérialisation",
+      "short": "Transformer des objets en une suite d’octets ou de texte dans un format défini.",
+      "detail": "Champ par champ, endianness et tailles fixées ; ou CDR, Protobuf, JSON.",
+      "confusion": "Différente de la copie mémoire brute.",
+      "related": [
+        "CDR",
+        "Padding"
+      ],
+      "unit": "net-binary"
+    },
+    {
+      "term": "Tas (heap)",
+      "short": "Zone d’allocation dynamique (new, malloc, conteneurs).",
+      "detail": "Durée de vie indépendante des portées ; un propriétaire doit libérer.",
+      "confusion": "Sans rapport avec la structure de données « tas binaire ».",
+      "related": [
+        "Pile (stack)",
+        "RAII",
+        "Fuite mémoire"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "TCP",
+      "short": "Transport fiable et ordonné, en flux d’octets, orienté connexion.",
+      "detail": "Contrôle de flux et de congestion ; blocage en tête de file.",
+      "confusion": "Ne préserve pas les frontières des messages : framing nécessaire.",
+      "related": [
+        "UDP",
+        "Framing"
+      ],
+      "unit": "net-tcpudp"
+    },
+    {
+      "term": "Test d’intégration",
+      "short": "Test de plusieurs composants réels ensemble.",
+      "detail": "Ex. writer + reader DDS dans le même processus.",
+      "confusion": "Plus lent et plus fragile qu’un test unitaire.",
+      "related": [
+        "Fake"
+      ],
+      "unit": "qual-tests"
+    },
+    {
+      "term": "Thread",
+      "short": "Fil d’exécution ; ceux d’un processus partagent le tas, chacun a sa pile.",
+      "detail": "std::thread doit être joint ou détaché avant destruction ; std::jthread joint tout seul.",
+      "confusion": "Un thread n’est pas un processus : pas de mémoire séparée.",
+      "related": [
+        "Data race",
+        "Mutex"
+      ],
+      "unit": "conc-race"
+    },
+    {
+      "term": "Topic",
+      "short": "Canal nommé et typé sur lequel on publie et on s’abonne.",
+      "detail": "Association si même nom, types compatibles, QoS compatibles.",
+      "confusion": "Un nom de topic avec une faute = un autre topic, sans erreur.",
+      "related": [
+        "DataWriter",
+        "DataReader"
+      ],
+      "unit": "dds-basics"
+    },
+    {
+      "term": "TRANSIENT_LOCAL",
+      "short": "Durabilité : le writer rejoue son historique aux lecteurs arrivés en retard.",
+      "detail": "Tant que le writer est vivant ; pour survivre au writer : TRANSIENT / PERSISTENT.",
+      "confusion": "Le lecteur doit aussi demander TRANSIENT_LOCAL pour recevoir le rejeu.",
+      "related": [
+        "VOLATILE",
+        "KEEP_LAST"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "UDP",
+      "short": "Transport par datagrammes, sans connexion, sans fiabilité ni ordre.",
+      "detail": "Préserve les frontières ; permet le multicast ; utilisé par RTPS et DIS.",
+      "confusion": "« Non fiable » ne veut pas dire « souvent perdu » sur un réseau local.",
+      "related": [
+        "TCP",
+        "Multicast"
+      ],
+      "unit": "net-tcpudp"
+    },
+    {
+      "term": "unique_lock",
+      "short": "Verrou RAII déverrouillable et reverrouillable.",
+      "detail": "Exigé par condition_variable::wait.",
+      "confusion": "Plus souple que lock_guard, un peu plus coûteux.",
+      "related": [
+        "condition_variable"
+      ],
+      "unit": "conc-sync"
+    },
+    {
+      "term": "unique_ptr",
+      "short": "Pointeur intelligent à propriétaire unique, non copiable, déplaçable.",
+      "detail": "Coût nul ; libère l’objet à sa destruction. Choix par défaut.",
+      "confusion": "« unique » ne veut pas dire que l’objet est un singleton.",
+      "related": [
+        "shared_ptr",
+        "std::move"
+      ],
+      "unit": "cpp-smart"
+    },
+    {
+      "term": "Use-after-free",
+      "short": "Accès à un bloc du tas après sa libération.",
+      "detail": "Comportement indéfini, détecté par AddressSanitizer.",
+      "confusion": "delete ne remet pas le pointeur à nullptr.",
+      "related": [
+        "Pointeur pendant"
+      ],
+      "unit": "cpp-stack-heap"
+    },
+    {
+      "term": "VOLATILE",
+      "short": "Durabilité : rien d’antérieur à l’arrivée du lecteur.",
+      "detail": "Adapté aux événements et commandes.",
+      "confusion": "« Volatile » DDS n’a rien à voir avec le mot-clé C++ volatile.",
+      "related": [
+        "TRANSIENT_LOCAL"
+      ],
+      "unit": "dds-qos"
+    },
+    {
+      "term": "WaitSet",
+      "short": "Attente explicite de conditions DDS dans un thread applicatif.",
+      "detail": "Alternative aux listeners, pour contrôler où s’exécute le traitement.",
+      "confusion": "Ne reçoit pas les données plus tôt qu’un listener.",
+      "related": [
+        "Listener"
+      ],
+      "unit": "dds-instances"
+    },
+    {
+      "term": "weak_ptr",
+      "short": "Observe un objet géré par shared_ptr sans le posséder.",
+      "detail": "lock() rend un shared_ptr, vide si l’objet est mort.",
+      "confusion": "Pas d’opérateur -> : il faut passer par lock().",
+      "related": [
+        "shared_ptr",
+        "Cycle de références"
+      ],
+      "unit": "cpp-smart"
+    },
+    {
+      "term": "WebSocket",
+      "short": "Connexion persistante bidirectionnelle entre navigateur et serveur.",
+      "detail": "Ouverte par une requête HTTP Upgrade (101), puis des trames texte / binaires.",
+      "confusion": "Ce n’est pas un socket TCP brut accessible au navigateur.",
+      "related": [
+        "SSE",
+        "wss://"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "wss://",
+      "short": "WebSocket chiffrée par TLS.",
+      "detail": "Obligatoire depuis une page HTTPS (contenu mixte).",
+      "confusion": "ws:// est bloqué depuis HTTPS.",
+      "related": [
+        "WebSocket"
+      ],
+      "unit": "web-browser"
+    },
+    {
+      "term": "Échantillon (sample)",
+      "short": "Une valeur publiée d’une instance.",
+      "detail": "Accompagné d’un SampleInfo (valid_data, état de l’instance…).",
+      "confusion": "Plusieurs échantillons d’une même instance ≠ plusieurs instances.",
+      "related": [
+        "Instance"
+      ],
+      "unit": "dds-instances"
+    }
+  ]
+}

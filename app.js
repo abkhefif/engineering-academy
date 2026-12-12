@@ -12,6 +12,8 @@ try{const response=await fetch('exercises.json');if(!response.ok)throw Error();e
 let courses={courses:[]}, codeBank={items:[]};
 try{const r=await fetch('courses.json');if(r.ok)courses=await r.json();}catch{}
 try{const r=await fetch('code.json');if(r.ok)codeBank=await r.json();}catch{}
+let glossary={terms:[]};
+try{const r=await fetch('glossary.json');if(r.ok)glossary=await r.json();}catch{}
 const app=$('#app');
 let queue=[];   // file de révision (ex. « refaire mes erreurs ») ; vide = ordre normal
 
@@ -31,8 +33,26 @@ $('#markdown').onclick=()=>{
  download('academy-bilan.md','# Bilan Engineering Academy\n\n'+new Date().toLocaleDateString('fr-FR')+'\n\n'+attempts+'\n## Carnet d’erreurs\n\n'+(notebook||'Aucune erreur enregistrée.')+'\n\n## Révisions\n\n'+reviews,'text/markdown');
 };
 
-const pages={'Apprendre':learnHome,'Quiz':lessonHome,'Code':codeHome,'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
-for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];document.body.classList.remove('lesson-mode');render();};$('#nav').append(b);}
+const pages={'Apprendre':()=>learnHome(),'Quiz':()=>lessonHome(),'Code':()=>codeHome(),'Glossaire':()=>glossaryPage(),'Fiches':()=>fichesHome(),'Carnet d’erreurs':notebook,'Mode examen':exam,'Tableau de bord':home,'Exercices':catalog,'Progression':history,'Binary Lab':binary,'Complexity Master':complexity,'Importer':imports};
+function go(name){document.querySelectorAll('#nav button,#tabbar button').forEach(x=>x.classList.toggle('active',x.dataset.page===name||(name in MORE_PAGES&&x.dataset.page==='Plus')));queue=[];document.body.classList.remove('lesson-mode');window.scrollTo(0,0);pages[name]();}
+for(const name of Object.keys(pages)){const b=document.createElement('button');b.textContent=name;b.dataset.page=name;b.onclick=()=>go(name);$('#nav').append(b);}
+// Barre d'onglets mobile : 4 destinations principales + « Plus »
+const ICONS={Apprendre:'<path d="M4 5h10a4 4 0 0 1 4 4v10H8a4 4 0 0 1-4-4z"/><path d="M8 9h6M8 13h6"/>',Quiz:'<circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7M12 17h.01"/>',Code:'<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>','Carnet d’erreurs':'<path d="M6 4h10l2 2v14H6z"/><path d="M9 10h6M9 14h4"/>',Plus:'<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>'};
+const TAB_LABEL={'Carnet d’erreurs':'Carnet'};
+const MORE_PAGES={'Glossaire':1,'Fiches':1,'Mode examen':1,'Tableau de bord':1,'Exercices':1,'Progression':1,'Binary Lab':1,'Complexity Master':1,'Importer':1,'Plus':1};
+pages['Plus']=morePage;
+for(const name of ['Apprendre','Quiz','Code','Carnet d’erreurs','Plus']){const b=document.createElement('button');b.dataset.page=name;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg><span>${TAB_LABEL[name]||name}</span>`;b.onclick=()=>go(name);$('#tabbar').append(b);}
+function morePage(){
+ document.body.classList.add('lesson-mode');
+ const items=[['Glossaire','Les termes techniques, avec leurs confusions fréquentes'],['Fiches','Une page de synthèse par catégorie, réponses masquables'],['Mode examen','Sans aide ni correction avant la fin'],['Tableau de bord','Chiffres et révisions dues'],['Exercices','Toutes les questions, filtrables'],['Progression','Statut par compétence et historique'],['Binary Lab','Manipuler un octet'],['Complexity Master','Courbes de croissance'],['Importer','Ajouter des exercices ou restaurer une sauvegarde']];
+ app.innerHTML=`<div class="lhome"><h1 class="lpage">Plus</h1>${items.map(([n,d])=>`<button class="lunit" data-p="${esc(n)}"><span class="lcat-t">${esc(n)}</span><small>${esc(d)}</small></button>`).join('')}
+ <h2 class="lh2">Réglages</h2><div class="lrow"><button class="lpill" id="mtheme">${theme==='light'?'Passer en mode sombre':'Passer en mode clair'}</button></div>
+ <div class="lrow"><button class="lpill" id="mexp">Sauvegarder (JSON)</button><button class="lpill" id="mmd">Bilan (Markdown)</button></div>
+ <p class="lnote">Ta progression est enregistrée dans ce navigateur. Sauvegarde-la de temps en temps, et restaure-la sur un autre appareil depuis « Importer ».</p></div>`;
+ app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p));
+ $('#mtheme').onclick=()=>{$('#theme').click();morePage();};
+ $('#mexp').onclick=()=>$('#export').click(); $('#mmd').onclick=()=>$('#markdown').click();
+}
 
 function home(){
  const skills=[...new Set(exercises.map(q=>q.skill))];
@@ -323,7 +343,7 @@ function unitView(cid,uid,tab='lesson'){
  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>unitView(cid,uid,b.dataset.t));
  const back=()=>unitView(cid,uid,'quiz');
  if(tab==='lesson') cardsView($('#tab'),u,0,()=>unitView(cid,uid,'quiz'),code.length?()=>unitView(cid,uid,'code'):null);
- if(tab==='quiz') $('#tab').innerHTML=`<p class="lnote">${q.total} questions sur cette notion. Réussies sans aide : ${q.ok}.</p><button class="lhero" id="qz"><span class="lhero-t">Lancer le quiz</span><span class="lhero-s">${q.total} questions</span></button>${u.quiz.map(exById).filter(Boolean).map(x=>`<details class="lrev"><summary>${esc(x.title)}</summary><p>${esc(x.prompt)}</p></details>`).join('')}`;
+ if(tab==='quiz') $('#tab').innerHTML=`<p class="lnote">${q.total} questions sur cette notion. Réussies sans aide : ${q.ok}.</p><button class="lhero" id="qz"><span class="lhero-t">Lancer le quiz</span><span class="lhero-s">${q.total} questions · niveaux ${[...new Set(u.quiz.map(exById).filter(Boolean).map(x=>x.level))].sort().join(', ')}</span></button><p class="lnote">Les énoncés restent masqués jusqu’au quiz, pour ne pas fausser ta première réponse.</p>`;
  if(tab==='quiz') $('#qz').onclick=()=>startLesson(u.quiz.map(exById),back);
  if(tab==='code') $('#tab').innerHTML=code.map(i=>`<button class="lunit" data-k="${esc(i.id)}"><span class="lcat-t">${i.kind==='debug'?'🐞 Déboguer':'🔍 Décrypter'} · ${esc(i.title)}</span><small>${esc(i.intro)}</small><span class="ltags"><i>${esc(i.lang.toUpperCase())}</i><i>${i.code.split('\n').length} lignes</i>${state.code[i.id]?.done?'<i>✔ fait</i>':''}</span></button>`).join('');
  if(tab==='code') app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>codeView(b.dataset.k,()=>unitView(cid,uid,'code')));
@@ -359,10 +379,17 @@ function codeView(id,back){
  const notesAt=n=>(it.notes||[]).filter(a=>n>=a.line&&n<a.line+(a.span||1));
  const sel=new Set(); let hint=0, k=-1;
  app.innerHTML=`<div class="lhome"><button class="lback" id="bk">← Retour</button><p class="ltag">${it.kind==='debug'?'🐞 Déboguer':'🔍 Décrypter'} · ${esc(it.lang.toUpperCase())}</p><h1 class="lpage">${esc(it.title)}</h1><p>${esc(it.intro)}</p>${it.caveat?`<p class="lnote">${esc(it.caveat)}</p>`:''}
- <div class="lsrc">${lines.map((l,n)=>`<div class="lsl ${it.kind==='decode'&&notesAt(n).length?'lann':''}" data-n="${n}"><span class="lno">${n+1}</span><code>${esc(l)||' '}</code></div>`).join('')}</div>
+ <div class="lrow ltools"><button class="lpill" id="wrap">↵ Retour à la ligne</button><button class="lpill" id="fminus" aria-label="Réduire le texte">A−</button><button class="lpill" id="fplus" aria-label="Agrandir le texte">A+</button></div><div class="lsrc">${lines.map((l,n)=>`<div class="lsl ${it.kind==='decode'&&notesAt(n).length?'lann':''}" data-n="${n}"><span class="lno">${n+1}</span><code>${esc(l)||' '}</code></div>`).join('')}</div>
  <div id="panel" class="lpanel"></div>
  ${it.kind==='decode'?'<div class="lrow"><button class="lpill" id="gp">◀</button><button class="lpill lgo" id="gn">Visite guidée ▶</button></div>':'<div class="lrow"><button class="lpill" id="hint">Indice</button><button class="lpill lgo" id="chk">Vérifier</button></div><button class="lpill wide" id="sol">Voir la solution</button>'}</div>`;
  $('#bk').onclick=back;
+ const prefs=(()=>{try{return JSON.parse(localStorage.getItem('ea-code-prefs'))||{};}catch{return {};}})();
+ const applyPrefs=()=>{const src=app.querySelector('.lsrc');src.classList.toggle('wrap',!!prefs.wrap);src.style.fontSize=(prefs.size||13)+'px';$('#wrap').classList.toggle('lgo',!!prefs.wrap);try{localStorage.setItem('ea-code-prefs',JSON.stringify(prefs));}catch{}};
+ $('#wrap').onclick=()=>{prefs.wrap=!prefs.wrap;applyPrefs();};
+ $('#fminus').onclick=()=>{prefs.size=Math.max(10,(prefs.size||13)-1);applyPrefs();};
+ $('#fplus').onclick=()=>{prefs.size=Math.min(20,(prefs.size||13)+1);applyPrefs();};
+ if(window.matchMedia('(max-width: 800px)').matches&&prefs.wrap===undefined) prefs.wrap=true;
+ applyPrefs();
  const panel=$('#panel');
  const mark=ns=>app.querySelectorAll('.lsl').forEach(e=>e.classList.toggle('lcur',ns.includes(Number(e.dataset.n))));
  if(it.kind==='decode'){
@@ -385,4 +412,37 @@ function codeView(id,back){
  }
 }
 
-learnHome();
+// ================= Glossaire =================
+function findUnit(uid){for(const c of courses.courses)for(const u of c.units)if(u.id===uid)return {c,u};return null;}
+function glossaryPage(focus=''){
+ document.body.classList.add('lesson-mode');
+ app.innerHTML=`<div class="lhome"><h1 class="lpage">Glossaire</h1><input id="gq" class="lsearch" type="search" placeholder="Chercher un terme (ex. QoS, mutex, endianness)" value="${esc(focus)}"><p class="lnote" id="gn"></p><div id="gl"></div></div>`;
+ const list=()=>{const q=$('#gq').value.trim().toLowerCase();
+  const rank=t=>{const n=t.term.toLowerCase();return n===q?0:n.startsWith(q)?1:n.includes(q)?2:3;};
+  const hits=glossary.terms.filter(t=>!q||t.term.toLowerCase().includes(q)||t.short.toLowerCase().includes(q)||t.detail.toLowerCase().includes(q)).sort((a,b)=>q?rank(a)-rank(b):0);
+  $('#gn').textContent=`${hits.length} terme(s)`;
+  $('#gl').innerHTML=hits.map(t=>{const f=findUnit(t.unit);return `<details class="lrev lterm" ${q&&hits.length<=3?'open':''}><summary><b>${esc(t.term)}</b> — ${esc(t.short)}</summary><p>${esc(t.detail)}</p><p class="lwarnsoft"><b>Confusion fréquente :</b> ${esc(t.confusion)}</p>${t.related.length?`<div class="ltags">${t.related.map(r=>`<button class="lchiplink" data-g="${esc(r)}">${esc(r)}</button>`).join('')}</div>`:''}${f?`<button class="lpill wide" data-unit="${esc(t.unit)}">Leçon : ${esc(f.c.title)} · ${esc(f.u.title)}</button>`:''}</details>`;}).join('');
+  $('#gl').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('#gq').value=b.dataset.g;list();window.scrollTo(0,0);});
+  $('#gl').querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{const f=findUnit(b.dataset.unit);unitView(f.c.id,f.u.id);});
+ };
+ $('#gq').oninput=list; list();
+}
+// ================= Fiches de synthèse =================
+function fichesHome(){
+ document.body.classList.add('lesson-mode');
+ app.innerHTML=`<div class="lhome"><h1 class="lpage">Fiches de synthèse</h1><p class="lnote">L’essentiel de chaque catégorie sur une page. Masque les réponses pour t’en servir comme exercice de mémoire.</p>${courses.courses.map(c=>`<button class="lunit" data-c="${esc(c.id)}"><span class="lcat-t">${c.icon||''} ${esc(c.title)}</span><small>${c.units.length} notions · ${c.units.reduce((n,u)=>n+(u.keypoints||[]).length,0)} points clés</small></button>`).join('')}</div>`;
+ app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ficheView(b.dataset.c));
+}
+function ficheView(cid,hide=false){
+ const c=courses.courses.find(x=>x.id===cid); if(!c) return fichesHome();
+ const terms=glossary.terms.filter(t=>c.units.some(u=>u.id===t.unit));
+ app.innerHTML=`<div class="lhome lfiche ${hide?'hide':''}"><button class="lback" id="bk">← Fiches</button><h1 class="lpage">${c.icon||''} ${esc(c.title)}</h1>
+ <div class="lrow"><button class="lpill ${hide?'lgo':''}" id="hide">${hide?'Afficher les réponses':'Masquer les réponses'}</button><button class="lpill" id="md">Exporter (Markdown)</button></div>
+ ${c.units.map(u=>`<div class="lcard"><h2>${esc(u.title)}</h2><p class="lnote">${esc(u.summary)}</p><ul>${(u.keypoints||[]).map(k=>`<li>${esc(k)}</li>`).join('')}</ul>${u.cards.filter(k=>k.type==='check').map(k=>`<p class="lq2"><b>Q.</b> ${esc(k.prompt)}</p><p class="lans"><b>R.</b> ${esc(k.options[k.answer])}</p>`).join('')}</div>`).join('')}
+ ${terms.length?`<div class="lcard"><h2>Vocabulaire</h2>${terms.map(t=>`<p><b>${esc(t.term)}</b> <span class="lans">— ${esc(t.short)}</span></p>`).join('')}</div>`:''}</div>`;
+ $('#bk').onclick=fichesHome;
+ $('#hide').onclick=()=>ficheView(cid,!hide);
+ $('#md').onclick=()=>download(`fiche-${c.id}.md`,`# ${c.title}\n\n`+c.units.map(u=>`## ${u.title}\n\n${u.summary}\n\n${(u.keypoints||[]).map(k=>'- '+k).join('\n')}\n\n${u.cards.filter(k=>k.type==='check').map(k=>`**Q.** ${k.prompt}  \n**R.** ${k.options[k.answer]}`).join('\n\n')}`).join('\n\n')+(terms.length?'\n\n## Vocabulaire\n\n'+terms.map(t=>`- **${t.term}** — ${t.short}`).join('\n'):''),'text/markdown');
+}
+
+go('Apprendre');
