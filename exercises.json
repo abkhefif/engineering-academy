@@ -822,6 +822,1765 @@
       ],
       "answer": 0,
       "version": 1
+    },
+    {
+      "id": "c-sh-where",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-memory",
+      "title": "Où vit le tableau ?",
+      "prompt": "Dans une fonction : std::vector<double> v(1'000'000);. Où se trouvent l’objet v et ses éléments ?",
+      "reference": "v est un petit objet local (pile) qui gère un bloc dynamique (tas). Son destructeur libère ce bloc en fin de portée.",
+      "expected": [
+        "Objet sur la pile",
+        "Données sur le tas",
+        "Libération par le destructeur"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "L’objet v est sur la pile ; ses éléments sont alloués sur le tas par le vector.",
+        "L’objet v et ses éléments sont sur la pile, car v est une variable locale.",
+        "L’objet v et ses éléments sont sur le tas, car un vector est toujours alloué avec new."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sh-overflow",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-memory",
+      "title": "Un tableau local géant",
+      "prompt": "Une fonction déclare double buf[5'000'000]; en variable locale. Que risque-t-on ?",
+      "reference": "La pile fait souvent quelques Mo. Un gros tampon doit aller sur le tas (std::vector).",
+      "expected": [
+        "Pile limitée (quelques Mo)",
+        "Utiliser std::vector"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Un débordement de pile : 40 Mo dépassent la taille habituelle de la pile d’un thread.",
+        "Rien : le compilateur place automatiquement les gros tableaux locaux sur le tas.",
+        "Une fuite mémoire, car un tableau local de cette taille n’est jamais libéré."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sh-leak",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-memory",
+      "title": "Où est la fuite ?",
+      "prompt": "Quel code fuit si traiter() lance une exception ?",
+      "reference": "Avec new/delete, l’exception saute le delete[]. vector et unique_ptr libèrent dans leur destructeur, appelé pendant le déroulement de pile.",
+      "expected": [
+        "delete sauté par l’exception",
+        "RAII libère toujours"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "code",
+      "options": [
+        "int* t = new int[100]; traiter(); delete[] t;",
+        "std::vector<int> t(100); traiter();",
+        "auto t = std::make_unique<int[]>(100); traiter();"
+      ],
+      "answer": 0,
+      "code": "void traiter(); // peut lancer"
+    },
+    {
+      "id": "c-sh-uaf",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-memory",
+      "title": "Après delete",
+      "prompt": "int* p = new int(3); delete p; *p = 4; Qu’est-ce que la dernière instruction ?",
+      "reference": "Le bloc est rendu ; y écrire est indéfini (heap-use-after-free). Le compilateur ne le détecte pas en général.",
+      "expected": [
+        "Use-after-free",
+        "Comportement indéfini",
+        "ASan"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Une utilisation après libération : comportement indéfini, détectable par ASan.",
+        "Une écriture valide, car delete ne fait que marquer le bloc comme réutilisable.",
+        "Une erreur de compilation, car le compilateur suit la durée de vie des pointeurs."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sh-speed",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-memory",
+      "title": "Pourquoi la pile est rapide",
+      "prompt": "Pourquoi une allocation sur la pile est-elle beaucoup moins coûteuse qu’une allocation sur le tas ?",
+      "reference": "Allouer sur la pile = ajuster un registre. L’allocateur du tas gère des listes de blocs, la fragmentation, parfois des verrous ; il ne fait pas un appel système à chaque fois.",
+      "expected": [
+        "Pointeur de pile",
+        "Allocateur du tas plus complexe"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Elle se résume à déplacer le pointeur de pile ; le tas doit chercher et gérer un bloc libre.",
+        "La pile se trouve dans le cache du processeur, alors que le tas est toujours sur le disque.",
+        "Le tas exige un appel système à chaque allocation, contrairement à la pile."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sp-default",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-ownership",
+      "title": "Le choix par défaut",
+      "prompt": "Une Session est créée et détruite par un seul gestionnaire. Quel pointeur choisir ?",
+      "reference": "Propriétaire unique → unique_ptr. shared_ptr ajoute un compteur atomique et brouille la propriété.",
+      "expected": [
+        "unique_ptr par défaut",
+        "shared_ptr si propriété réellement partagée"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "std::unique_ptr<Session> : propriété unique, aucun coût, intention claire.",
+        "std::shared_ptr<Session> : plus sûr, car le compteur évite toujours les fuites.",
+        "Session* brut, détruit à la main dans le destructeur du gestionnaire."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sp-copy",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-ownership",
+      "title": "Copier un unique_ptr",
+      "prompt": "auto a = std::make_unique<int>(1); auto b = a; Que se passe-t-il ?",
+      "reference": "unique_ptr est non copiable. Pour transférer : auto b = std::move(a); a devient vide.",
+      "expected": [
+        "Copie interdite (= delete)",
+        "Transfert par std::move"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Erreur de compilation : le constructeur de copie de unique_ptr est supprimé.",
+        "b et a pointent vers le même entier ; il sera libéré deux fois à la fin.",
+        "b reçoit une copie profonde de l’entier, a garde l’original."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sp-weak",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-ownership",
+      "title": "Utiliser un weak_ptr",
+      "prompt": "Comment accéder sans risque à l’objet observé par un weak_ptr<Client> w ?",
+      "reference": "weak_ptr n’a pas d’opérateur ->. lock() crée un propriétaire temporaire ; tester use_count puis accéder n’est pas atomique.",
+      "expected": [
+        "lock()",
+        "Tester le résultat"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "if (auto c = w.lock()) { c->envoyer(); } : lock() rend un shared_ptr vide si l’objet est mort.",
+        "w->envoyer(); : weak_ptr surcharge l’opérateur flèche comme shared_ptr.",
+        "if (w.use_count() > 0) w->envoyer(); : le compteur garantit que l’objet existe."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sp-makeshared",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-ownership",
+      "title": "make_shared",
+      "prompt": "Quel avantage principal a std::make_shared<T>() sur std::shared_ptr<T>(new T) ?",
+      "reference": "make_shared alloue objet + bloc de contrôle ensemble et évite d’écrire new.",
+      "expected": [
+        "Une allocation",
+        "Pas de new"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Une seule allocation pour l’objet et le bloc de contrôle, et aucun new visible.",
+        "L’objet est placé sur la pile, ce qui évite toute allocation dynamique.",
+        "Le compteur de références n’est plus atomique, donc plus rapide."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sp-raii-lock",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-ownership",
+      "title": "RAII et exception",
+      "prompt": "void f(){ std::lock_guard<std::mutex> g(m); risque(); } — risque() lance une exception. Le mutex est-il relâché ?",
+      "reference": "Le destructeur des objets locaux est appelé pendant le déroulement de pile. (Si l’exception n’est jamais attrapée, std::terminate peut arrêter le programme sans dérouler, mais le verrou n’a alors plus d’importance.)",
+      "expected": [
+        "Déroulement de pile",
+        "Destructeur appelé"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Oui : g est détruit pendant le déroulement de pile, son destructeur déverrouille m.",
+        "Non : il faut un bloc catch qui appelle m.unlock() avant de relancer.",
+        "Seulement si l’exception est attrapée plus haut dans la pile d’appels."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-mv-what",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-move",
+      "title": "Ce que fait std::move",
+      "prompt": "std::string b = std::move(a); — qu’est-ce qui transfère réellement le contenu de a vers b ?",
+      "reference": "std::move ne fait qu’un cast vers std::string&& ; le constructeur de déplacement vole le tampon.",
+      "expected": [
+        "Cast vers T&&",
+        "Constructeur de déplacement"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Le constructeur de déplacement de std::string, sélectionné grâce au cast de std::move.",
+        "La fonction std::move elle-même, qui recopie les caractères puis efface a.",
+        "Le compilateur, qui supprime a et renomme sa mémoire en b."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-mv-after",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-move",
+      "title": "Après un déplacement",
+      "prompt": "Après std::vector<int> b = std::move(a);, que peut-on faire de a ?",
+      "reference": "Les types standard laissent l’objet déplacé dans un état valide mais non spécifié.",
+      "expected": [
+        "Valide mais non spécifié",
+        "Réaffecter ou détruire"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le détruire ou lui affecter une nouvelle valeur ; ne pas compter sur son contenu.",
+        "L’utiliser normalement : il contient toujours ses éléments d’origine.",
+        "Rien : y accéder, même pour le détruire, est un comportement indéfini."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-mv-noexcept",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-move",
+      "title": "Pourquoi noexcept",
+      "prompt": "Pourquoi marquer un constructeur de déplacement noexcept ?",
+      "reference": "vector::push_back offre une garantie forte : il ne déplace les éléments que si le déplacement ne peut pas lancer.",
+      "expected": [
+        "Réallocation de vector",
+        "move_if_noexcept"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Sinon std::vector préfère copier les éléments lors d’une réallocation, pour garder sa garantie d’exception.",
+        "Sinon le compilateur refuse de générer l’opérateur d’affectation par déplacement.",
+        "noexcept rend le déplacement atomique entre threads, ce qui évite les data races."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-mv-rule0",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-move",
+      "title": "Règle de 0",
+      "prompt": "Une classe contient std::string nom; std::vector<int> v; std::unique_ptr<Moteur> m;. Quelles fonctions spéciales écrire ?",
+      "reference": "Règle de 0. La copie implicite est supprimée car unique_ptr n’est pas copiable ; écrire une copie profonde seulement si le besoin existe.",
+      "expected": [
+        "Règle de 0",
+        "Membres RAII"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Aucune : les membres gèrent leurs ressources ; le déplacement est généré, la copie supprimée à cause de unique_ptr.",
+        "Les cinq, car la classe contient un pointeur (unique_ptr) qui gère une ressource.",
+        "Seulement le destructeur, pour libérer le Moteur possédé par unique_ptr."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-mv-shallow",
+      "version": 1,
+      "module": "C++ : mémoire et objets",
+      "skill": "cpp-move",
+      "title": "Copie générée",
+      "prompt": "class Buf { char* p_; public: Buf():p_(new char[64]){} ~Buf(){ delete[] p_; } }; Buf a; Buf b = a; — que se passe-t-il à la fin de portée ?",
+      "reference": "Copie superficielle. Il faut appliquer la règle de 5 (ou utiliser std::vector<char>).",
+      "expected": [
+        "Copie superficielle",
+        "Double delete",
+        "Règle de 5"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Double libération : la copie générée copie p_, les deux destructeurs libèrent le même bloc.",
+        "Rien de grave : la copie générée alloue un nouveau tableau de 64 caractères pour b.",
+        "Erreur de compilation : une classe avec destructeur ne peut pas être copiée."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-rc-join",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Oublier join",
+      "prompt": "std::thread t(travail); puis la fonction se termine sans join() ni detach(). Que se passe-t-il ?",
+      "reference": "C’est std::jthread (C++20) qui fait un join automatique, pas std::thread.",
+      "expected": [
+        "std::terminate",
+        "jthread"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "std::terminate est appelé : détruire un std::thread encore joignable arrête le programme.",
+        "Le thread est détaché automatiquement et continue en arrière-plan.",
+        "Le destructeur attend la fin du thread, comme un join implicite."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-rc-shared",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Qu’est-ce qui est partagé ?",
+      "prompt": "Entre deux threads d’un même processus, qu’est-ce qui n’est PAS partagé ?",
+      "reference": "Le tas et les globales sont communs ; chaque thread a sa pile (et ses thread_local).",
+      "expected": [
+        "Pile par thread",
+        "Tas partagé"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Leurs piles : chaque thread a la sienne, avec ses variables locales.",
+        "Le tas : chaque thread alloue dans une zone qui lui est réservée.",
+        "Les variables globales : chaque thread en reçoit une copie."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-rc-ub",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Conséquence d’une data race",
+      "prompt": "Deux threads incrémentent un int ordinaire sans verrou. Que garantit le C++ ?",
+      "reference": "Le modèle mémoire du C++ ne donne aucune garantie en présence d’une data race.",
+      "expected": [
+        "Comportement indéfini"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Rien : une data race est un comportement indéfini.",
+        "Un résultat entre 1 et 2, au pire un incrément perdu.",
+        "Le bon résultat sur x86, car l’incrément y est une seule instruction."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-rc-flag",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Drapeau d’arrêt",
+      "prompt": "Un thread boucle while(!stop) et le main met stop à true. Quel type pour stop ?",
+      "reference": "volatile n’est pas un outil de synchronisation en C++. Un bool ordinaire écrit et lu par deux threads = data race (le compilateur peut même sortir la lecture de la boucle).",
+      "expected": [
+        "atomic<bool>",
+        "volatile ≠ synchronisation"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "std::atomic<bool> : lecture et écriture concurrentes sans data race.",
+        "bool : une seule écriture d’un booléen ne pose jamais de problème.",
+        "volatile bool : volatile rend la variable sûre entre threads."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-rc-critical",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Section critique trop large",
+      "prompt": "Un thread garde un mutex pendant l’envoi réseau bloquant d’un message (plusieurs ms). Quel problème ?",
+      "reference": "On copie la donnée sous verrou, on relâche, puis on fait l’opération lente hors verrou.",
+      "expected": [
+        "Section critique courte",
+        "Pas d’E/S sous verrou"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Les autres threads qui ont besoin du mutex attendent tout ce temps : débit effondré, risque de blocage.",
+        "Aucun : un mutex ne peut pas être tenu pendant un appel système, il est relâché automatiquement.",
+        "Le message risque d’être envoyé deux fois, car le mutex empêche l’accusé de réception."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sy-unique",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "unique_lock ou lock_guard",
+      "prompt": "Pourquoi condition_variable::wait exige-t-il un std::unique_lock et pas un std::lock_guard ?",
+      "reference": "lock_guard ne peut pas être déverrouillé avant sa destruction ; unique_lock offre unlock()/lock().",
+      "expected": [
+        "wait relâche le verrou",
+        "unique_lock"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "wait doit relâcher puis reprendre le verrou, ce que seul unique_lock permet.",
+        "lock_guard n’est pas compatible avec std::mutex, seulement avec recursive_mutex.",
+        "unique_lock est plus rapide, et wait est souvent appelé dans des boucles serrées."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sy-deadlock",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Éviter l’interblocage",
+      "prompt": "Une fonction doit verrouiller deux mutex a et b. Quelle écriture évite le deadlock même si un autre code les prend dans l’ordre inverse ?",
+      "reference": "scoped_lock utilise std::lock. Un ordre global fixe fonctionne aussi, mais seulement si TOUT le code le respecte.",
+      "expected": [
+        "scoped_lock",
+        "Ordre global"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "std::scoped_lock lk(a, b); qui les acquiert ensemble avec un algorithme sans interblocage.",
+        "std::lock_guard g1(a); std::lock_guard g2(b); dans cet ordre exact, partout.",
+        "Deux std::unique_lock créés dans n’importe quel ordre, puis relâchés au plus vite."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sy-bounded",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "File bornée pleine",
+      "prompt": "Une file de positions (un état par véhicule) est pleine car le client est lent. Quelle stratégie convient le mieux ?",
+      "reference": "Pour un état, la coalescence par clé est naturelle. Pour des commandes, on ne peut pas écraser : il faut rejeter ou ralentir explicitement.",
+      "expected": [
+        "Coalescence par clé",
+        "Selon le type de donnée"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Ne garder que la dernière position de chaque véhicule : on perd des états intermédiaires sans importance.",
+        "Bloquer le thread de réception DDS jusqu’à ce que le client rattrape son retard.",
+        "Agrandir la file sans limite : la mémoire est grande et rien n’est perdu."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sy-callback-lock",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Callback sous verrou",
+      "prompt": "Une classe appelle les callbacks de ses abonnés en tenant son mutex interne. Quel risque principal ?",
+      "reference": "Copier la liste des abonnés sous verrou, relâcher, puis appeler.",
+      "expected": [
+        "Ne pas appeler de code inconnu sous verrou"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Un callback qui rappelle la classe (ou prend un autre verrou) peut provoquer un deadlock.",
+        "Les callbacks s’exécutent plus vite, car ils n’ont plus besoin de verrouiller.",
+        "Les callbacks ne peuvent pas lancer d’exception tant que le mutex est tenu."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-sy-notify",
+      "version": 1,
+      "module": "Concurrence",
+      "skill": "concurrency",
+      "title": "Notification perdue ?",
+      "prompt": "Le producteur fait push puis notify_one() avant que le consommateur n’ait commencé à attendre. Avec wait(lk, prédicat), que se passe-t-il ?",
+      "reference": "Le prédicat est vérifié AVANT de dormir. Sans prédicat, la notification serait perdue.",
+      "expected": [
+        "Prédicat vérifié d’abord"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le prédicat est déjà vrai : wait retourne immédiatement, rien n’est perdu.",
+        "La notification est perdue : le consommateur dort jusqu’à la notification suivante.",
+        "wait lève une exception, car la notification est arrivée trop tôt."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dds-domain",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "Deux domaines",
+      "prompt": "Un publisher est sur le domaine 0, un subscriber sur le domaine 1, même topic. Que reçoit le subscriber ?",
+      "reference": "Le domaine isole les systèmes (ports et découverte distincts).",
+      "expected": [
+        "Isolation par domaine"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Rien : les domaines sont isolés, la découverte ne les associe jamais.",
+        "Tout, avec un léger retard dû au routage entre domaines.",
+        "Seulement les données publiées en RELIABLE, qui traversent les domaines."
+      ],
+      "answer": 0,
+      "source": "https://www.omg.org/spec/DDS/"
+    },
+    {
+      "id": "c-dds-entities",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "Qui écrit ?",
+      "prompt": "Quelle entité DDS envoie effectivement des échantillons sur un topic ?",
+      "reference": "Topic = nom + type ; Publisher = regroupement ; DataWriter = écrit les échantillons.",
+      "expected": [
+        "DataWriter"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Le DataWriter, créé par un Publisher pour un topic donné.",
+        "Le Topic, qui diffuse lui-même les données à tous les abonnés.",
+        "Le DomainParticipant, qui regroupe toutes les écritures du processus."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dds-rtps",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "Interopérabilité",
+      "prompt": "Pourquoi une application Fast DDS peut-elle échanger avec une application Cyclone DDS ?",
+      "reference": "RTPS est le protocole « wire » standardisé ; il faut aussi le même topic, des types compatibles et des QoS compatibles.",
+      "expected": [
+        "DDSI-RTPS",
+        "CDR"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Les deux implémentent le protocole réseau standard DDSI-RTPS et le format CDR.",
+        "Elles partagent la même bibliothèque interne, distribuée par l’OMG.",
+        "Elles passent par un broker commun qui traduit les messages."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dds-idl",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "Rôle de l’IDL",
+      "prompt": "À quoi sert le fichier IDL dans un projet DDS ?",
+      "reference": "IDL = contrat de données. fastddsgen / idlc génèrent les classes et la sérialisation.",
+      "expected": [
+        "Contrat de données",
+        "Génération de code"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Décrire les types échangés, indépendamment du langage ; un outil en génère le code.",
+        "Configurer les QoS de chaque topic, comme un fichier de profils XML.",
+        "Lister les adresses IP des participants pour la découverte."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dds-late-write",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Écrire trop tôt",
+      "prompt": "Un programme crée un DataWriter VOLATILE et écrit immédiatement une commande, puis se termine. Le lecteur ne reçoit rien. Pourquoi ?",
+      "reference": "La découverte prend du temps. Attendre que matched > 0 (ou utiliser une durabilité adaptée), et laisser le temps de livrer avant de détruire le writer.",
+      "expected": [
+        "Découverte asynchrone",
+        "Attendre matched"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "L’écriture a eu lieu avant l’association : en VOLATILE, rien n’est rejoué au lecteur.",
+        "Les commandes doivent être envoyées en BEST_EFFORT pour partir sans attendre.",
+        "Un DataWriter ne peut pas écrire tant que le topic n’a pas d’instance."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-in-take",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "take ou read",
+      "prompt": "Quelle différence entre take() et read() sur un DataReader ?",
+      "reference": "Les deux sont non bloquants ; la différence est le retrait du cache.",
+      "expected": [
+        "take retire",
+        "read laisse"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "take retire les échantillons du cache du lecteur ; read les y laisse pour une relecture.",
+        "take attend qu’une donnée arrive ; read retourne immédiatement même sans donnée.",
+        "take lit tous les topics du participant ; read un seul topic."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-in-valid",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "valid_data = false",
+      "prompt": "Dans un callback, SampleInfo::valid_data vaut false. Que faut-il faire ?",
+      "reference": "Typiquement un dispose ou une perte de writers : regarder instance_state.",
+      "expected": [
+        "Pas de données",
+        "instance_state"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Ne pas lire les champs : l’échantillon signale un changement d’état de l’instance.",
+        "Relire l’échantillon avec read(), il sera valide au deuxième essai.",
+        "Le traiter normalement : valid_data ne concerne que les types sans clé."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-in-dispose",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "Véhicule détruit",
+      "prompt": "Un véhicule est détruit dans la simulation. Comment le simulateur doit-il le signaler en DDS ?",
+      "reference": "dispose est le signal sémantique « n’existe plus ». Détruire le writer donne NOT_ALIVE_NO_WRITERS pour toutes ses instances, ce qui n’a pas le même sens.",
+      "expected": [
+        "dispose",
+        "NOT_ALIVE_DISPOSED"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Appeler dispose() sur l’instance : les lecteurs la voient passer à NOT_ALIVE_DISPOSED.",
+        "Publier un dernier échantillon dont toutes les valeurs valent zéro.",
+        "Détruire le DataWriter, ce qui supprime toutes ses instances proprement."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-in-history",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Historique par instance",
+      "prompt": "KEEP_LAST 1 sur un topic à 5 instances : combien d’échantillons le writer conserve-t-il au plus ?",
+      "reference": "La profondeur s’applique par instance (dans les limites de ressources).",
+      "expected": [
+        "Par instance"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "5 : le dernier de chaque instance.",
+        "1 : le dernier échantillon publié, toutes instances confondues.",
+        "Aucun : KEEP_LAST ne concerne que le lecteur."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-in-waitset",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-model",
+      "title": "Listener ou WaitSet",
+      "prompt": "Pourquoi utiliser un WaitSet plutôt qu’un listener ?",
+      "reference": "Listener = callback dans un thread interne (doit être court). WaitSet = attente explicite dans un thread applicatif.",
+      "expected": [
+        "Thread applicatif",
+        "Contrôle du traitement"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Le traitement se fait dans MON thread, qui attend des conditions ; pas dans un thread du middleware.",
+        "Le WaitSet reçoit les données plus tôt, car il contourne le cache du lecteur.",
+        "Un listener ne peut surveiller qu’un seul topic, un WaitSet plusieurs participants."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-qos-rxo",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Demandé ≤ offert",
+      "prompt": "Writer TRANSIENT_LOCAL, reader VOLATILE : sont-ils associés ?",
+      "reference": "RxO : VOLATILE ≤ TRANSIENT_LOCAL. Le rejeu n’a lieu que si le lecteur le demande aussi.",
+      "expected": [
+        "Compatible",
+        "Pas de rejeu"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Oui : le lecteur demande moins que ce qui est offert ; il ne recevra simplement pas l’historique.",
+        "Non : les durabilités doivent être strictement identiques des deux côtés.",
+        "Oui, et le lecteur reçoit quand même l’historique, car le writer le rejoue."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-qos-besteffort",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Quand BEST_EFFORT",
+      "prompt": "Pour quelles données BEST_EFFORT est-il le plus adapté ?",
+      "reference": "Une perte ponctuelle n’a pas d’importance si la donnée est vite remplacée. Commandes et alertes : RELIABLE.",
+      "expected": [
+        "Données vite remplacées"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Des positions publiées à haute fréquence : la suivante remplace vite une valeur perdue.",
+        "Des commandes d’arrêt d’urgence, pour qu’elles partent sans attendre d’accusé.",
+        "Des alertes rares, pour réduire la charge réseau au minimum."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-qos-keepall",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "KEEP_ALL et lecteur lent",
+      "prompt": "Writer RELIABLE + KEEP_ALL, un lecteur ne suit plus. Que peut-il arriver au writer ?",
+      "reference": "KEEP_ALL + RELIABLE : le writer doit garder les échantillons non acquittés. C’est de la backpressure jusqu’à l’application.",
+      "expected": [
+        "Blocage du write",
+        "Limites de ressources"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Ses ressources se remplissent : write() bloque puis peut échouer (timeout).",
+        "Rien : KEEP_ALL supprime automatiquement les échantillons déjà envoyés une fois.",
+        "Le writer passe en BEST_EFFORT tout seul pour ne pas ralentir."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-qos-transient",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "TRANSIENT_LOCAL et writer mort",
+      "prompt": "Le writer TRANSIENT_LOCAL s’arrête, puis un nouveau lecteur arrive. Reçoit-il l’historique ?",
+      "reference": "Pour survivre au writer : TRANSIENT ou PERSISTENT (service de durabilité), selon l’implémentation.",
+      "expected": [
+        "Lié à la vie du writer",
+        "TRANSIENT / PERSISTENT"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Non : l’historique vivait dans le writer, qui n’existe plus.",
+        "Oui : le domaine garde l’historique tant qu’un participant est vivant.",
+        "Oui, si le lecteur est en RELIABLE, car la retransmission le reconstruit."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-qos-debug",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Ils ne se parlent pas",
+      "prompt": "Deux applications sur le même domaine et le même topic n’échangent rien. Quel est le premier réflexe ?",
+      "reference": "Cause n°1 : QoS incompatibles ; ensuite types différents, nom de topic, réseau / multicast.",
+      "expected": [
+        "matched",
+        "RxO"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Vérifier le compteur matched et les QoS demandées / offertes des deux côtés.",
+        "Passer les deux applications en BEST_EFFORT pour supprimer les accusés.",
+        "Augmenter la profondeur de l’historique, car les données sont écrasées."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-q2-deadline",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Compatibilité DEADLINE",
+      "prompt": "Le lecteur demande une DEADLINE de 100 ms ; le writer offre 500 ms. Associés ?",
+      "reference": "RxO : période offerte ≤ période demandée. 500 ms > 100 ms → incompatible.",
+      "expected": [
+        "Offert ≤ demandé"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Non : le writer promet une mise à jour moins fréquente que ce que demande le lecteur.",
+        "Oui : la plus grande des deux périodes est appliquée aux deux côtés.",
+        "Oui : DEADLINE n’intervient pas dans la compatibilité, seulement dans les notifications."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-q2-lifespan",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "LIFESPAN",
+      "prompt": "À quoi sert la QoS LIFESPAN ?",
+      "reference": "LIFESPAN = validité des données. La perte d’un writer relève de LIVELINESS.",
+      "expected": [
+        "Validité des données"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "À retirer un échantillon des caches quand il est trop vieux pour être utile.",
+        "À déclarer un writer mort s’il n’a rien publié depuis ce délai.",
+        "À fixer la durée de vie du DataReader après la fin du writer."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-q2-liveliness",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Writer planté",
+      "prompt": "Comment un lecteur peut-il détecter qu’un writer a planté, même si ce writer publiait rarement ?",
+      "reference": "LIVELINESS (AUTOMATIC : le middleware envoie des battements de cœur).",
+      "expected": [
+        "LIVELINESS",
+        "lease duration"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Avec la QoS LIVELINESS et une lease duration : sans signe de vie, le writer est déclaré perdu.",
+        "Avec DEADLINE, qui détruit automatiquement les writers silencieux.",
+        "Avec RELIABLE, dont les accusés de réception échouent quand le writer meurt."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-q2-choose",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Choisir pour une commande",
+      "prompt": "Quelle combinaison convient à un topic de commandes ponctuelles et rares ?",
+      "reference": "Rejouer une commande à un récepteur qui redémarre la ferait ré-exécuter hors contexte.",
+      "expected": [
+        "Commande = événement"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "RELIABLE, VOLATILE, KEEP_LAST petit : livrée de façon fiable, jamais rejouée à un nouvel arrivant.",
+        "BEST_EFFORT, TRANSIENT_LOCAL, KEEP_LAST 1 : rapide, et rejouée à qui arrive.",
+        "RELIABLE, TRANSIENT_LOCAL, KEEP_ALL : toutes les commandes rejouées à chaque démarrage."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-q2-limits",
+      "version": 1,
+      "module": "DDS",
+      "skill": "dds-qos",
+      "title": "Borner la mémoire",
+      "prompt": "Quelle QoS borne la mémoire utilisée par un lecteur qui suit des milliers d’instances ?",
+      "reference": "RESOURCE_LIMITS fixe les plafonds ; HISTORY fixe ce qui est gardé par instance.",
+      "expected": [
+        "RESOURCE_LIMITS"
+      ],
+      "hypothesis": "Norme DDS (OMG) ; certains détails varient selon l’implémentation (Fast DDS, Cyclone DDS, RTI Connext).",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "RESOURCE_LIMITS (max_samples, max_instances, max_samples_per_instance).",
+        "DURABILITY, en passant de TRANSIENT_LOCAL à VOLATILE.",
+        "OWNERSHIP, qui limite le nombre de writers par instance."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-net-hol",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "network",
+      "title": "Blocage en tête de file",
+      "prompt": "Sur une connexion TCP, le paquet n° 3 est perdu. Que se passe-t-il pour les paquets 4 à 10 déjà arrivés ?",
+      "reference": "TCP livre un flux ordonné : une perte retarde tout ce qui suit (head-of-line blocking).",
+      "expected": [
+        "Ordre garanti",
+        "Retard"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Ils attendent : l’application ne les reçoit qu’après la retransmission du n° 3.",
+        "Ils sont livrés tout de suite ; le n° 3 sera inséré plus tard à sa place.",
+        "Ils sont jetés et renvoyés avec le n° 3, car l’ordre est rompu."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-net-udp-boundary",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "network",
+      "title": "Frontières UDP",
+      "prompt": "Un émetteur envoie deux datagrammes UDP de 100 octets. Si les deux arrivent, que lit le récepteur ?",
+      "reference": "Chaque recvfrom rend un datagramme entier (ou rien).",
+      "expected": [
+        "Frontières préservées"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Deux messages distincts de 100 octets : UDP préserve les frontières.",
+        "Un flux de 200 octets qu’il faut redécouper, comme en TCP.",
+        "Un seul message : le système fusionne les datagrammes proches."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-net-multicast",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "network",
+      "title": "Multicast",
+      "prompt": "Pourquoi le multicast UDP est-il utile en simulation distribuée ?",
+      "reference": "Multicast = diffusion à un groupe ; ni fiabilité ni ordre en plus. Souvent filtré hors du réseau local.",
+      "expected": [
+        "Un envoi, plusieurs récepteurs"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Un seul envoi atteint tous les abonnés du groupe, sans connaître leurs adresses.",
+        "Il garantit que chaque abonné reçoit les messages dans le même ordre.",
+        "Il chiffre les messages pour que seuls les membres du groupe les lisent."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-net-port",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "network",
+      "title": "Adresse et port",
+      "prompt": "Que désigne le port dans une adresse 192.168.1.20:7400 ?",
+      "reference": "L’IP désigne la machine, le port le service / socket.",
+      "expected": [
+        "IP = machine",
+        "Port = service"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "L’application (le socket) destinataire sur cette machine.",
+        "Le câble réseau ou la carte réseau à utiliser.",
+        "Le numéro de session TCP, différent à chaque connexion."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-net-choose",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "network",
+      "title": "Choisir le transport",
+      "prompt": "Une télémétrie à 100 Hz où seule la valeur la plus récente compte. Quel transport ?",
+      "reference": "Pour de l’état fréquent, la fraîcheur prime sur l’exhaustivité.",
+      "expected": [
+        "Fraîcheur > exhaustivité"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "UDP (ou une QoS BEST_EFFORT) : attendre une retransmission retarderait des valeurs déjà périmées.",
+        "TCP : chaque valeur doit arriver, sinon l’affichage serait faux.",
+        "TCP avec un délai plus long, pour regrouper les valeurs en gros paquets."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-bin-be",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "bits",
+      "title": "Lire un uint32 big-endian",
+      "prompt": "Les octets reçus sont 00 00 01 2C (big-endian). Quelle valeur ?",
+      "reference": "0x0000012C = 256 + 44 = 300.",
+      "expected": [
+        "0x12C = 300"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "300",
+        "738 263 040",
+        "44"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-bin-signed",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "bits",
+      "title": "Débordement signé",
+      "prompt": "int x = INT_MAX; x = x + 1; Que garantit le C++ ?",
+      "reference": "C++20 impose le complément à deux pour la représentation, mais le débordement arithmétique signé reste indéfini. En non signé, il reboucle (défini).",
+      "expected": [
+        "Signé : indéfini",
+        "Non signé : modulo"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Rien : le débordement d’un entier signé est un comportement indéfini.",
+        "x vaut INT_MIN, car les entiers signés rebouclent en complément à deux.",
+        "x reste à INT_MAX, car l’addition sature à la valeur maximale."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-bin-mask",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "bits",
+      "title": "Tester un drapeau",
+      "prompt": "Comment tester si le bit 5 de flags est à 1 ?",
+      "reference": "AND avec un masque isole le bit.",
+      "expected": [
+        "Masque AND"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "(flags >> 5) & 1u, ou flags & (1u << 5) différent de 0.",
+        "flags | (1u << 5) différent de 0, car OR conserve le bit testé.",
+        "flags ^ (1u << 5) égal à 0, car XOR annule un bit à 1."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-bin-padding",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "serialization",
+      "title": "sizeof d’une struct",
+      "prompt": "struct S { uint8_t a; uint32_t b; }; Sur une plateforme courante, pourquoi sizeof(S) vaut-il souvent 8 et pas 5 ?",
+      "reference": "Padding d’alignement : une raison de ne pas envoyer une struct brute sur le réseau.",
+      "expected": [
+        "Alignement",
+        "Padding"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le compilateur insère 3 octets de remplissage pour aligner b sur 4 octets.",
+        "uint8_t occupe en réalité 4 octets sur les processeurs 32 et 64 bits.",
+        "sizeof ajoute toujours 3 octets d’en-tête aux structures."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-bin-memcpy",
+      "version": 1,
+      "module": "Réseau et binaire",
+      "skill": "serialization",
+      "title": "Envoyer une struct",
+      "prompt": "Pourquoi éviter send(sock, &s, sizeof(s)) pour transmettre une struct à une autre machine ?",
+      "reference": "Sérialiser explicitement champ par champ dans un format défini.",
+      "expected": [
+        "Format défini",
+        "Champ par champ"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Padding, endianness et tailles de types peuvent différer : le récepteur lirait n’importe quoi.",
+        "send refuse les adresses de structures, il n’accepte que des tableaux de char.",
+        "La struct est copiée deux fois, ce qui double la taille du message."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-web-ws-handshake",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "web-protocols",
+      "title": "Ouverture d’un WebSocket",
+      "prompt": "Comment s’établit une connexion WebSocket ?",
+      "reference": "Ensuite, des trames (texte, binaire, ping / pong, close) circulent sur la même connexion TCP.",
+      "expected": [
+        "Upgrade",
+        "101"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Par une requête HTTP avec l’en-tête Upgrade ; le serveur répond 101 Switching Protocols.",
+        "Par une connexion UDP dédiée, ouverte sur un port négocié en HTTP.",
+        "Par une requête POST répétée que le navigateur maintient ouverte en boucle."
+      ],
+      "answer": 0,
+      "source": "https://www.rfc-editor.org/rfc/rfc6455"
+    },
+    {
+      "id": "c-web-sse",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "web-protocols",
+      "title": "Limite de SSE",
+      "prompt": "Quelle est la principale limite de Server-Sent Events pour une IHM qui envoie des commandes ?",
+      "reference": "SSE : unidirectionnel, texte, reconnexion automatique intégrée.",
+      "expected": [
+        "Unidirectionnel"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Le flux va du serveur vers le navigateur seulement : les commandes passent par des requêtes HTTP séparées.",
+        "SSE ne fonctionne qu’en HTTP non chiffré, ce qui interdit HTTPS.",
+        "SSE ne peut transporter qu’un seul message par connexion."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-web-cors",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "web-protocols",
+      "title": "CORS",
+      "prompt": "Une page servie par https://ihm.local appelle https://passerelle.local/api. Qui doit autoriser l’appel pour que le navigateur l’accepte ?",
+      "reference": "CORS est appliqué par le navigateur selon les en-têtes renvoyés par le serveur appelé.",
+      "expected": [
+        "Décidé par le serveur",
+        "Appliqué par le navigateur"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le serveur de la passerelle, via les en-têtes Access-Control-Allow-Origin.",
+        "La page, en ajoutant un en-tête Origin: * dans sa requête.",
+        "Personne : CORS ne concerne que les requêtes vers un autre port."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-web-mixed",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "web-protocols",
+      "title": "Contenu mixte",
+      "prompt": "La page est servie en HTTPS et tente new WebSocket('ws://passerelle:8080'). Que se passe-t-il ?",
+      "reference": "Règle du contenu mixte : depuis HTTPS, pas de ressource active non chiffrée.",
+      "expected": [
+        "wss://",
+        "TLS"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Le navigateur bloque la connexion non chiffrée : il faut wss:// (TLS).",
+        "La connexion s’ouvre, car WebSocket n’est pas concerné par HTTPS.",
+        "Le navigateur convertit automatiquement ws:// en wss:// au même port."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-web-grpcweb",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "web-protocols",
+      "title": "gRPC-Web",
+      "prompt": "Que faut-il savoir avant de choisir gRPC-Web pour la passerelle ?",
+      "reference": "Unaire et streaming serveur : bien pour de la diffusion, moins pour des commandes en flux.",
+      "expected": [
+        "Proxy",
+        "Pas de streaming client"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Il faut un proxy devant le serveur, et le navigateur n’a pas de streaming client ni bidirectionnel.",
+        "Il exige un navigateur particulier, car le JavaScript standard ne lit pas Protobuf.",
+        "Il remplace TCP par UDP, ce qui le rend incompatible avec les pare-feu."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-web-mqtt",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "web-protocols",
+      "title": "MQTT et DDS",
+      "prompt": "Quelle différence d’architecture entre MQTT et DDS ?",
+      "reference": "MQTT : client-broker-client (TCP / WebSocket). DDS : pair à pair, découverte dynamique.",
+      "expected": [
+        "Broker",
+        "Pair à pair"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "MQTT passe par un broker central ; DDS relie les participants directement.",
+        "MQTT relie les clients directement ; DDS impose un serveur de découverte unique.",
+        "MQTT est réservé au navigateur ; DDS est réservé aux systèmes embarqués."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-js-async-return",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "js-async",
+      "title": "Ce que renvoie async",
+      "prompt": "async function f() { return 42; } — que renvoie f() ?",
+      "reference": "Une fonction async renvoie toujours une Promise.",
+      "expected": [
+        "Toujours une Promise"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Une Promise qui sera tenue avec la valeur 42.",
+        "Le nombre 42, directement et de façon synchrone.",
+        "undefined, car une fonction async ne peut pas renvoyer de valeur."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-js-block",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "js-async",
+      "title": "Calcul long",
+      "prompt": "Un traitement synchrone de 2 secondes s’exécute dans la page. Que deviennent les messages WebSocket reçus pendant ce temps ?",
+      "reference": "Un seul thread : la boucle d’événements ne reprend qu’à la fin du code synchrone. Solution : découper, ou un Web Worker.",
+      "expected": [
+        "Thread unique",
+        "Web Worker"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Ils attendent : leurs événements ne seront traités qu’après la fin du calcul.",
+        "Ils sont perdus, car le navigateur ferme la connexion inactive.",
+        "Ils sont traités en parallèle sur un autre thread de la page."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-js-all",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "js-async",
+      "title": "Promise.all",
+      "prompt": "await Promise.all([a(), b(), c()]) — b() est rejetée. Que se passe-t-il ?",
+      "reference": "Promise.all échoue au premier rejet. Pour tout attendre : Promise.allSettled.",
+      "expected": [
+        "Échec rapide",
+        "allSettled"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Promise.all est rejetée dès ce rejet ; a et c continuent mais leurs résultats sont ignorés.",
+        "Promise.all attend les trois, puis renvoie les deux résultats réussis.",
+        "Les trois appels sont annulés automatiquement dès le premier rejet."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-js-strict",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "js-async",
+      "title": "Égalité",
+      "prompt": "Que vaut 0 == '' en JavaScript, et que faut-il utiliser ?",
+      "reference": "== convertit ; === compare valeur ET type.",
+      "expected": [
+        "=== strict"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "true, à cause des conversions implicites ; utiliser === qui compare sans conversion.",
+        "false, car == compare d’abord les types comme en C++.",
+        "Une erreur, car comparer un nombre et une chaîne est interdit."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-js-json",
+      "version": 1,
+      "module": "Web et JavaScript",
+      "skill": "js-async",
+      "title": "Valider un message",
+      "prompt": "const msg = JSON.parse(data) as Commande; (TypeScript). Le message est-il validé ?",
+      "reference": "TypeScript vérifie le code, pas les données reçues. Parser vers unknown puis valider.",
+      "expected": [
+        "Vérification statique ≠ validation"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Non : as est effacé à la compilation ; il faut vérifier la forme à l’exécution.",
+        "Oui : JSON.parse respecte le type indiqué et rejette les champs inattendus.",
+        "Oui : TypeScript ajoute une vérification lors de la conversion as."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dis-transport",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Transport DIS",
+      "prompt": "Comment les PDU DIS sont-ils généralement échangés ?",
+      "reference": "DIS : chaque simulateur diffuse ; la RTI est un concept HLA.",
+      "expected": [
+        "UDP",
+        "Pas de serveur"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "En UDP, souvent en broadcast ou multicast, sans serveur central.",
+        "En TCP, via un serveur central qui redistribue l’état du monde.",
+        "Par une RTI qui gère publication et abonnement, comme en HLA."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dis-entityid",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Identifier une entité",
+      "prompt": "Qu’est-ce qui identifie de façon unique une entité dans un exercice DIS ?",
+      "reference": "L’Entity Type décrit la NATURE (char, avion…), pas l’identité.",
+      "expected": [
+        "site:application:entité"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Le triplet Entity ID : site, application, entité.",
+        "L’Entity Type : kind, domain, country, category.",
+        "Le marquage, c’est-à-dire le nom affiché de l’entité."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dis-endian",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Ordre des octets",
+      "prompt": "Un PDU DIS est lu sur un PC x86 (little-endian). Que faut-il faire pour les champs numériques ?",
+      "reference": "Tous les champs multi-octets sont en big-endian, entiers comme flottants.",
+      "expected": [
+        "Big-endian"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Les convertir : DIS transmet en big-endian (ordre réseau).",
+        "Rien : DIS utilise l’ordre natif de la machine émettrice.",
+        "Seulement inverser les flottants, les entiers sont déjà corrects."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dis-coords",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Coordonnées",
+      "prompt": "Dans quel repère l’Entity State PDU exprime-t-il la position ?",
+      "reference": "Un repère commun à tous ; chaque simulateur convertit vers son repère interne.",
+      "expected": [
+        "ECEF"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "En coordonnées géocentriques cartésiennes (ECEF), en mètres, en double précision.",
+        "En latitude, longitude et altitude, en degrés et en mètres.",
+        "Dans un repère local propre à chaque simulateur, en mètres."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-dis-heartbeat",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Entité immobile",
+      "prompt": "Une entité ne bouge pas. Pourquoi l’émetteur continue-t-il à envoyer des Entity State PDU de temps en temps ?",
+      "reference": "Le battement de cœur maintient l’entité vivante chez les récepteurs (et rattrape les nouveaux arrivants).",
+      "expected": [
+        "Heartbeat",
+        "Timeout"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Pour signaler qu’elle existe toujours (heartbeat) ; sans PDU pendant un délai, les autres la retirent.",
+        "Pour corriger l’erreur du dead reckoning, qui dérive même à vitesse nulle.",
+        "Parce que la norme impose une fréquence fixe pour tous les PDU."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-hla-rti",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Rôle de la RTI",
+      "prompt": "Que fait la RTI dans une fédération HLA ?",
+      "reference": "Les fédérés n’échangent pas directement : tout passe par les services de la RTI.",
+      "expected": [
+        "Services standardisés"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Elle fournit les services (publication, mises à jour, temps…) par lesquels passent les fédérés.",
+        "Elle est un simulateur maître qui calcule l’état de toutes les entités.",
+        "Elle convertit les PDU DIS reçus en objets du FOM, et rien d’autre."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-hla-fom",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "FOM et SOM",
+      "prompt": "Quelle différence entre FOM et SOM ?",
+      "reference": "FOM = modèle commun de la fédération ; SOM = capacités d’un simulateur. Tous deux au format OMT.",
+      "expected": [
+        "FOM fédération",
+        "SOM fédéré"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Le FOM décrit ce que partage la fédération ; le SOM ce qu’un fédéré sait publier et recevoir.",
+        "Le FOM est le format binaire des messages ; le SOM leur ordre de priorité.",
+        "Le FOM concerne les objets ; le SOM concerne uniquement les interactions."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-hla-objint",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Objet ou interaction",
+      "prompt": "Une explosion ponctuelle doit être signalée à la fédération. Objet ou interaction ?",
+      "reference": "Objets = entités persistantes à attributs (véhicules). Interactions = événements.",
+      "expected": [
+        "Interaction = événement"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Une interaction : un événement ponctuel avec des paramètres, sans état persistant.",
+        "Un objet : chaque explosion devient une instance dont on met à jour les attributs.",
+        "Ni l’un ni l’autre : les événements passent par le service de gestion du temps."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-hla-time",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Gestion du temps",
+      "prompt": "À quoi sert la gestion du temps de HLA ?",
+      "reference": "Fédérés « régulateurs » et « contraints » : aucun ne reçoit d’événement dans son passé logique.",
+      "expected": [
+        "Temps logique",
+        "Ordre causal"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "À coordonner l’avance du temps logique pour que chaque fédéré reçoive les événements dans l’ordre.",
+        "À synchroniser les horloges système des machines par NTP.",
+        "À limiter la fréquence des mises à jour pour économiser le réseau."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-hla-rpr",
+      "version": 1,
+      "module": "Simulation distribuée",
+      "skill": "simulation",
+      "title": "Passerelle DIS ↔ HLA",
+      "prompt": "Sur quoi s’appuie souvent une passerelle DIS ↔ HLA ?",
+      "reference": "Le RPR FOM (Real-time Platform Reference) facilite la correspondance DIS ↔ HLA.",
+      "expected": [
+        "RPR FOM"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 3,
+      "type": "mcq",
+      "options": [
+        "Sur le RPR FOM, qui reprend les notions des PDU DIS sous forme de classes HLA.",
+        "Sur DDS, qui sert de format commun obligatoire entre DIS et HLA.",
+        "Sur une conversion directe des PDU en XML, lue par la RTI."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-al-nested",
+      "version": 1,
+      "module": "Algorithmique et complexité",
+      "skill": "complexity",
+      "title": "Deux boucles",
+      "prompt": "for (i < n) for (j < n) f(); avec f en O(1). Complexité ?",
+      "reference": "n × n appels.",
+      "expected": [
+        "n × n"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "O(n²)",
+        "O(2n)",
+        "O(n log n)"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-al-pushback",
+      "version": 1,
+      "module": "Algorithmique et complexité",
+      "skill": "complexity",
+      "title": "push_back",
+      "prompt": "Quel est le coût de vector::push_back ?",
+      "reference": "reserve() évite les réallocations quand la taille est connue.",
+      "expected": [
+        "Amorti",
+        "reserve"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "O(1) amorti : une réallocation O(n) survient rarement, la capacité grandit géométriquement.",
+        "O(n) à chaque appel, car le vector recopie tous ses éléments.",
+        "O(log n), car le vector garde ses éléments triés."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-al-map",
+      "version": 1,
+      "module": "Algorithmique et complexité",
+      "skill": "containers",
+      "title": "map ou unordered_map",
+      "prompt": "Quand préférer std::map à std::unordered_map ?",
+      "reference": "map : O(log n) mais ordonné. unordered_map : O(1) moyen, pas d’ordre.",
+      "expected": [
+        "Ordre",
+        "Intervalles"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 2,
+      "type": "mcq",
+      "options": [
+        "Quand il faut parcourir les clés dans l’ordre trié ou chercher par intervalle.",
+        "Quand les recherches doivent être les plus rapides possible en moyenne.",
+        "Quand les clés sont des entiers, que unordered_map ne sait pas hacher."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-al-broadcast",
+      "version": 1,
+      "module": "Algorithmique et complexité",
+      "skill": "complexity",
+      "title": "Diffusion",
+      "prompt": "Une passerelle envoie m messages par seconde à c clients. Combien d’envois par seconde ?",
+      "reference": "O(m·c) : à 1 000 msg/s et 50 clients, 50 000 envois par seconde (sauf regroupement ou filtrage).",
+      "expected": [
+        "Produit"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "m × c : chaque message part vers chaque client.",
+        "m + c : chaque client reçoit un seul flux qui contient tout.",
+        "m : le réseau duplique les messages pour tous les clients."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "c-al-binary",
+      "version": 1,
+      "module": "Algorithmique et complexité",
+      "skill": "complexity",
+      "title": "Recherche dichotomique",
+      "prompt": "Combien de comparaisons au plus pour trouver une valeur par dichotomie dans 1 000 000 d’éléments triés ?",
+      "reference": "log₂(10⁶) ≈ 20.",
+      "expected": [
+        "log₂ n"
+      ],
+      "hypothesis": "Question générale. Préciser ses hypothèses si la réponse en dépend.",
+      "level": 1,
+      "type": "mcq",
+      "options": [
+        "Environ 20",
+        "Environ 1 000",
+        "Environ 500 000"
+      ],
+      "answer": 0
     }
   ]
 }

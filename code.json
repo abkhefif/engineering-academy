@@ -1,0 +1,821 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "dec-reader",
+      "unit": "dds-instances",
+      "kind": "decode",
+      "title": "Un DataReader avec un callback",
+      "lang": "cpp",
+      "intro": "Une petite classe qui s’abonne à un topic et appelle une fonction de l’utilisateur à chaque donnée. Touche chaque ligne colorée.",
+      "code": "template <typename T, typename PubSubType>\nclass Reader {\npublic:\n    using Callback = std::function<void(const T&)>;\n\n    Reader(DomainParticipant* p, const std::string& topicName,\n           const DataReaderQos& qos, Callback onData)\n        : listener_(std::move(onData))\n    {\n        TypeSupport type(new PubSubType());\n        type.register_type(p);\n        topic_ = p->create_topic(topicName, type.get_type_name(), TOPIC_QOS_DEFAULT);\n        subscriber_ = p->create_subscriber(SUBSCRIBER_QOS_DEFAULT);\n        reader_ = subscriber_->create_datareader(topic_, qos, &listener_);\n    }\n\nprivate:\n    struct Listener : public DataReaderListener {\n        explicit Listener(Callback cb) : cb_(std::move(cb)) {}\n\n        void on_data_available(DataReader* reader) override {\n            T sample;\n            SampleInfo info;\n            while (reader->take_next_sample(&sample, &info) == ReturnCode_t::RETCODE_OK) {\n                if (info.valid_data)\n                    cb_(sample);\n            }\n        }\n        Callback cb_;\n    };\n\n    Listener listener_;\n    Topic* topic_ = nullptr;\n    Subscriber* subscriber_ = nullptr;\n    DataReader* reader_ = nullptr;\n};",
+      "notes": [
+        {
+          "match": "template <typename T, typename PubSubType>",
+          "title": "Template à deux paramètres",
+          "explain": "T est le type de donnée généré depuis l’IDL (ex. Position) ; PubSubType est la classe générée qui sait le sérialiser (PositionPubSubType). Une seule classe Reader sert pour tous les topics.",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "using Callback",
+          "title": "Alias de type pour le callback",
+          "explain": "std::function<void(const T&)> : une « boîte » qui peut contenir n’importe quelle fonction ou lambda qui prend un const T& et ne renvoie rien. L’utilisateur passera une lambda.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "Reader(DomainParticipant* p",
+          "title": "Constructeur",
+          "explain": "Il reçoit le participant (déjà créé), le nom du topic, les QoS du lecteur et le callback.",
+          "span": 2,
+          "line": 5
+        },
+        {
+          "match": ": listener_(std::move(onData))",
+          "title": "Liste d’initialisation + déplacement",
+          "explain": "On construit le membre listener_ en lui DÉPLAÇANT le callback (pas de copie de la std::function).",
+          "span": 1,
+          "line": 7
+        },
+        {
+          "match": "TypeSupport type(new PubSubType());",
+          "title": "Enregistrer le type",
+          "explain": "Le participant doit connaître le type avant qu’un topic l’utilise. TypeSupport prend la propriété de l’objet créé par new.",
+          "span": 2,
+          "line": 9
+        },
+        {
+          "match": "topic_ = p->create_topic",
+          "title": "Créer le topic",
+          "explain": "Topic = nom + nom de type. Deux applications doivent utiliser le même nom de topic ET des types compatibles pour communiquer.",
+          "span": 1,
+          "line": 11
+        },
+        {
+          "match": "subscriber_ = p->create_subscriber",
+          "title": "Créer le Subscriber",
+          "explain": "Le Subscriber regroupe des DataReaders (et porte des QoS de groupe, comme la partition).",
+          "span": 1,
+          "line": 12
+        },
+        {
+          "match": "reader_ = subscriber_->create_datareader(topic_, qos, &listener_);",
+          "title": "Créer le DataReader",
+          "explain": "C’est lui qui reçoit. On lui donne l’ADRESSE du listener : il devra rester vivant tant que le reader existe (ici, c’est un membre).",
+          "span": 1,
+          "line": 13
+        },
+        {
+          "match": "struct Listener : public DataReaderListener",
+          "title": "Hériter du listener DDS",
+          "explain": "DataReaderListener a des méthodes virtuelles que DDS appelle sur événement. On redéfinit celles qui nous intéressent.",
+          "span": 1,
+          "line": 17
+        },
+        {
+          "match": "void on_data_available(DataReader* reader) override",
+          "title": "Le point d’entrée des données",
+          "explain": "Appelé par un THREAD INTERNE du middleware quand des données arrivent — pas par ton thread. override : le compilateur vérifie qu’on redéfinit bien une méthode virtuelle.",
+          "span": 1,
+          "line": 20
+        },
+        {
+          "match": "while (reader->take_next_sample",
+          "title": "Vider le cache du lecteur",
+          "explain": "take_next_sample retire UN échantillon et remplit sample + info. On boucle jusqu’à ce qu’il n’y en ait plus (RETCODE_NO_DATA).",
+          "span": 1,
+          "line": 23
+        },
+        {
+          "match": "if (info.valid_data)",
+          "title": "Échantillon avec données ?",
+          "explain": "valid_data = false : l’échantillon signale un changement d’état de l’instance (dispose, plus de writers), sans données à lire.",
+          "span": 1,
+          "line": 24
+        },
+        {
+          "match": "cb_(sample);",
+          "title": "Appel du callback utilisateur",
+          "explain": "La lambda de l’utilisateur s’exécute ici… donc dans le thread du middleware. Elle doit être courte et protéger ce qu’elle partage.",
+          "span": 1,
+          "line": 25
+        },
+        {
+          "match": "Listener listener_;",
+          "title": "Ordre des membres",
+          "explain": "listener_ est déclaré avant reader_ : construit avant, détruit APRÈS. Le reader ne survit donc jamais à son listener.",
+          "span": 1,
+          "line": 31
+        }
+      ],
+      "caveat": "Code inspiré de l’API Fast DDS 2.x, simplifié pour l’étude (gestion d’erreurs réduite)."
+    },
+    {
+      "id": "dec-writer-qos",
+      "unit": "dds-qos",
+      "kind": "decode",
+      "title": "Configurer et utiliser un DataWriter",
+      "lang": "cpp",
+      "intro": "Création d’un writer avec des QoS choisies pour un état rejouable, attente de la découverte, puis publication.",
+      "code": "DataWriterQos qos = DATAWRITER_QOS_DEFAULT;\nqos.reliability().kind = RELIABLE_RELIABILITY_QOS;\nqos.durability().kind = TRANSIENT_LOCAL_DURABILITY_QOS;\nqos.history().kind = KEEP_LAST_HISTORY_QOS;\nqos.history().depth = 1;\n\nPublisher* pub = participant->create_publisher(PUBLISHER_QOS_DEFAULT);\nDataWriter* writer = pub->create_datawriter(topic, qos);\n\n// Attendre qu'au moins un lecteur compatible soit découvert (5 s maximum)\nPublicationMatchedStatus st;\nauto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);\ndo {\n    writer->get_publication_matched_status(st);\n    std::this_thread::sleep_for(std::chrono::milliseconds(50));\n} while (st.current_count == 0 && std::chrono::steady_clock::now() < deadline);\n\nStatus s;\ns.id(7);\ns.running(true);\nif (!writer->write(&s))\n    std::cerr << \"write refusé\\n\";\n\npub->delete_datawriter(writer);\nparticipant->delete_publisher(pub);",
+      "notes": [
+        {
+          "match": "DataWriterQos qos = DATAWRITER_QOS_DEFAULT;",
+          "title": "Partir des QoS par défaut",
+          "explain": "On copie les valeurs par défaut, puis on ne modifie que ce qui compte pour le besoin métier.",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "RELIABLE_RELIABILITY_QOS",
+          "title": "Fiabilité",
+          "explain": "Les pertes sont détectées et renvoyées. Pour un lecteur RELIABLE, le writer DOIT offrir RELIABLE (règle demandé ≤ offert).",
+          "span": 1,
+          "line": 1
+        },
+        {
+          "match": "TRANSIENT_LOCAL_DURABILITY_QOS",
+          "title": "Durabilité",
+          "explain": "Le writer garde son historique et le rejoue aux lecteurs qui arrivent plus tard (s’ils demandent aussi TRANSIENT_LOCAL).",
+          "span": 1,
+          "line": 2
+        },
+        {
+          "match": "KEEP_LAST_HISTORY_QOS",
+          "title": "Historique",
+          "explain": "KEEP_LAST + depth 1 : on garde le dernier échantillon de CHAQUE instance. Idéal pour un état : un nouvel écran voit tout de suite l’état courant.",
+          "span": 2,
+          "line": 3
+        },
+        {
+          "match": "create_publisher",
+          "title": "Publisher",
+          "explain": "Regroupe des DataWriters ; ses QoS de groupe (partition…) restent par défaut ici.",
+          "span": 1,
+          "line": 6
+        },
+        {
+          "match": "create_datawriter(topic, qos)",
+          "title": "Le DataWriter",
+          "explain": "Il écrit sur le topic avec les QoS choisies.",
+          "span": 1,
+          "line": 7
+        },
+        {
+          "match": "PublicationMatchedStatus st;",
+          "title": "Statut d’association",
+          "explain": "current_count = nombre de lecteurs compatibles actuellement associés.",
+          "span": 1,
+          "line": 10
+        },
+        {
+          "match": "do {",
+          "title": "Attente de la découverte",
+          "explain": "La découverte est asynchrone. Sans cette attente, une donnée écrite trop tôt pourrait ne jamais arriver à un lecteur VOLATILE.",
+          "span": 4,
+          "line": 12
+        },
+        {
+          "match": "writer->write(&s)",
+          "title": "Publier",
+          "explain": "Sérialise l’échantillon (CDR) et l’envoie. Peut échouer, par exemple si une limite de ressources est atteinte en KEEP_ALL.",
+          "span": 1,
+          "line": 20
+        },
+        {
+          "match": "pub->delete_datawriter(writer);",
+          "title": "Libérer dans l’ordre",
+          "explain": "On supprime le writer avant son publisher. Ces suppressions manuelles sont un bon candidat pour une classe RAII.",
+          "span": 2,
+          "line": 23
+        }
+      ],
+      "caveat": "Code inspiré de l’API Fast DDS 2.x, simplifié pour l’étude (gestion d’erreurs réduite)."
+    },
+    {
+      "id": "dec-lambdas",
+      "unit": "cpp-smart",
+      "kind": "decode",
+      "title": "Toutes les formes de lambda",
+      "lang": "cpp",
+      "intro": "Les captures et leurs pièges, ligne par ligne.",
+      "code": "int seuil = 10;\nstd::vector<int> v = {4, 12, 7, 30};\n\nauto grand = [seuil](int x) { return x > seuil; };\nauto n = std::count_if(v.begin(), v.end(), grand);\n\nauto ajoute = [&v](int x) { v.push_back(x); };\najoute(42);\n\nauto compteur = [c = 0]() mutable { return ++c; };\ncompteur(); compteur();\n\nauto prend = [buf = std::move(v)]() { return buf.size(); };\n\nstd::function<void(int)> cb = [](int code) { std::cout << code; };\n\nclass Capteur {\n    int id_ = 3;\npublic:\n    auto rapport() { return [this] { return id_; }; }\n};\n\nauto generique = [](const auto& a, const auto& b) { return a < b; };",
+      "notes": [
+        {
+          "match": "auto grand = [seuil](int x)",
+          "title": "Capture par valeur",
+          "explain": "[seuil] : la lambda garde SA copie de seuil, faite à la création. Changer seuil ensuite ne change pas la lambda. Sûr même si la lambda survit à la portée.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "std::count_if(v.begin(), v.end(), grand);",
+          "title": "Passer une lambda à un algorithme",
+          "explain": "count_if appelle grand(x) pour chaque élément. Le corps s’exécute à CE moment-là, pas à la création.",
+          "span": 1,
+          "line": 4
+        },
+        {
+          "match": "auto ajoute = [&v]",
+          "title": "Capture par référence",
+          "explain": "[&v] : la lambda manipule le VRAI v. Rapide, mais dangereux si la lambda vit plus longtemps que v (référence pendante).",
+          "span": 1,
+          "line": 6
+        },
+        {
+          "match": "auto compteur = [c = 0]() mutable",
+          "title": "Capture initialisée + mutable",
+          "explain": "[c = 0] crée une variable propre à la lambda. Par défaut, ses copies sont const ; mutable autorise ++c.",
+          "span": 1,
+          "line": 9
+        },
+        {
+          "match": "auto prend = [buf = std::move(v)]",
+          "title": "Capture par déplacement",
+          "explain": "C++14 : on DÉPLACE v dans la lambda (buf). Après, v est vide (non spécifié). Utile pour donner la propriété d’un tampon à un thread.",
+          "span": 1,
+          "line": 12
+        },
+        {
+          "match": "std::function<void(int)> cb",
+          "title": "Stocker une lambda",
+          "explain": "std::function peut contenir la lambda (avec une éventuelle allocation). C’est ainsi qu’on stocke des callbacks de types différents.",
+          "span": 1,
+          "line": 14
+        },
+        {
+          "match": "auto rapport() { return [this]",
+          "title": "Capturer this",
+          "explain": "[this] capture le POINTEUR this, pas une copie de l’objet. Si la lambda est appelée après la destruction du Capteur : pointeur pendant. C++17 : [*this] copie l’objet.",
+          "span": 1,
+          "line": 19
+        },
+        {
+          "match": "auto generique = [](const auto& a",
+          "title": "Lambda générique",
+          "explain": "auto dans les paramètres (C++14) : la lambda est un template, utilisable avec tout type comparable.",
+          "span": 1,
+          "line": 22
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dec-queue",
+      "unit": "conc-sync",
+      "kind": "decode",
+      "title": "Une file bloquante complète",
+      "lang": "cpp",
+      "intro": "La file protégée qui relie un callback (producteur) et un thread de traitement (consommateur), avec arrêt propre.",
+      "code": "template <typename T>\nclass BlockingQueue {\npublic:\n    explicit BlockingQueue(std::size_t capacity) : cap_(capacity) {}\n\n    bool push(T item) {\n        std::lock_guard<std::mutex> lk(m_);\n        if (stop_ || q_.size() >= cap_) return false;\n        q_.push_back(std::move(item));\n        cv_.notify_one();\n        return true;\n    }\n\n    std::optional<T> pop() {\n        std::unique_lock<std::mutex> lk(m_);\n        cv_.wait(lk, [&] { return stop_ || !q_.empty(); });\n        if (q_.empty()) return std::nullopt;\n        T item = std::move(q_.front());\n        q_.pop_front();\n        return item;\n    }\n\n    void stop() {\n        { std::lock_guard<std::mutex> lk(m_); stop_ = true; }\n        cv_.notify_all();\n    }\n\nprivate:\n    std::mutex m_;\n    std::condition_variable cv_;\n    std::deque<T> q_;\n    std::size_t cap_;\n    bool stop_ = false;\n};",
+      "notes": [
+        {
+          "match": "explicit BlockingQueue(std::size_t capacity)",
+          "title": "File bornée",
+          "explain": "La capacité est fixée : la mémoire ne peut pas grossir sans fin si le consommateur est lent (backpressure). explicit empêche une conversion implicite depuis un entier.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "bool push(T item)",
+          "title": "Paramètre par valeur",
+          "explain": "On prend item par valeur puis on le déplace : l’appelant choisit de copier ou de déplacer (std::move).",
+          "span": 1,
+          "line": 5
+        },
+        {
+          "match": "std::lock_guard<std::mutex> lk(m_);\n        if (stop_",
+          "title": "Section critique",
+          "explain": "lock_guard verrouille m_ jusqu’à la fin de la fonction. Tout accès à q_ et stop_ se fait sous ce verrou.",
+          "span": 1,
+          "line": 6
+        },
+        {
+          "match": "if (stop_ || q_.size() >= cap_) return false;",
+          "title": "Politique quand c’est plein",
+          "explain": "Ici, on REJETTE le nouvel élément et on le signale (false). Autres choix possibles : bloquer, écraser le plus ancien, coalescer par clé.",
+          "span": 1,
+          "line": 7
+        },
+        {
+          "match": "cv_.notify_one();",
+          "title": "Réveiller un consommateur",
+          "explain": "Un élément est disponible : on réveille un thread qui attend dans pop().",
+          "span": 1,
+          "line": 9
+        },
+        {
+          "match": "std::optional<T> pop()",
+          "title": "Retour optionnel",
+          "explain": "nullopt signale « plus rien et arrêt demandé » sans exception.",
+          "span": 1,
+          "line": 13
+        },
+        {
+          "match": "std::unique_lock<std::mutex> lk(m_);",
+          "title": "unique_lock",
+          "explain": "Nécessaire pour wait, qui doit relâcher le verrou pendant l’attente puis le reprendre.",
+          "span": 1,
+          "line": 14
+        },
+        {
+          "match": "cv_.wait(lk, [&]",
+          "title": "Attente avec prédicat",
+          "explain": "Le thread dort jusqu’à ce que stop_ soit vrai ou que la file ne soit pas vide. Le prédicat est revérifié à chaque réveil (réveils intempestifs).",
+          "span": 1,
+          "line": 15
+        },
+        {
+          "match": "if (q_.empty()) return std::nullopt;",
+          "title": "Arrêt propre",
+          "explain": "Réveillé par stop() avec une file vide : on sort sans élément. S’il reste des éléments, on continue à les vider.",
+          "span": 1,
+          "line": 16
+        },
+        {
+          "match": "T item = std::move(q_.front());",
+          "title": "Déplacer hors de la file",
+          "explain": "On déplace l’élément puis on retire la case : pas de copie inutile.",
+          "span": 2,
+          "line": 17
+        },
+        {
+          "match": "{ std::lock_guard<std::mutex> lk(m_); stop_ = true; }",
+          "title": "Modifier sous verrou",
+          "explain": "stop_ est lu sous verrou par pop : on l’écrit sous verrou aussi. Les accolades libèrent le verrou AVANT de notifier.",
+          "span": 1,
+          "line": 23
+        },
+        {
+          "match": "cv_.notify_all();",
+          "title": "Réveiller tout le monde",
+          "explain": "Tous les consommateurs doivent voir l’arrêt.",
+          "span": 1,
+          "line": 24
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dec-ws-client",
+      "unit": "web-async",
+      "kind": "decode",
+      "title": "Un client WebSocket en TypeScript",
+      "lang": "ts",
+      "intro": "La base d’une bibliothèque cliente : connexion, abonnements par topic, validation des messages, reconnexion.",
+      "code": "type Handler = (data: unknown) => void;\n\nexport class GatewayClient {\n  private ws?: WebSocket;\n  private handlers = new Map<string, Set<Handler>>();\n  private retryMs = 500;\n\n  constructor(private readonly url: string) {}\n\n  connect(): void {\n    this.ws = new WebSocket(this.url);\n    this.ws.onopen = () => {\n      this.retryMs = 500;\n      for (const topic of this.handlers.keys()) this.send({ op: \"subscribe\", topic });\n    };\n    this.ws.onmessage = (ev) => {\n      let msg: unknown;\n      try { msg = JSON.parse(ev.data); } catch { return; }\n      if (!isUpdate(msg)) return;\n      this.handlers.get(msg.topic)?.forEach((h) => h(msg.data));\n    };\n    this.ws.onclose = () => {\n      setTimeout(() => this.connect(), this.retryMs);\n      this.retryMs = Math.min(this.retryMs * 2, 10_000);\n    };\n  }\n\n  subscribe(topic: string, h: Handler): () => void {\n    if (!this.handlers.has(topic)) {\n      this.handlers.set(topic, new Set());\n      this.send({ op: \"subscribe\", topic });\n    }\n    this.handlers.get(topic)!.add(h);\n    return () => this.handlers.get(topic)?.delete(h);\n  }\n\n  private send(obj: object): void {\n    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(obj));\n  }\n}\n\nfunction isUpdate(m: unknown): m is { topic: string; data: unknown } {\n  return typeof m === \"object\" && m !== null && typeof (m as any).topic === \"string\";\n}",
+      "notes": [
+        {
+          "match": "type Handler = (data: unknown) => void;",
+          "title": "Type de callback",
+          "explain": "Une fonction qui reçoit une donnée de type inconnu (unknown oblige à vérifier avant d’utiliser, contrairement à any).",
+          "span": 1,
+          "line": 0
+        },
+        {
+          "match": "private handlers = new Map<string, Set<Handler>>();",
+          "title": "Abonnements",
+          "explain": "Pour chaque topic, l’ensemble des fonctions à appeler. Set évite les doublons.",
+          "span": 1,
+          "line": 4
+        },
+        {
+          "match": "constructor(private readonly url: string) {}",
+          "title": "Propriété de paramètre",
+          "explain": "TypeScript crée automatiquement le champ this.url à partir du paramètre.",
+          "span": 1,
+          "line": 7
+        },
+        {
+          "match": "this.ws = new WebSocket(this.url);",
+          "title": "Ouvrir la connexion",
+          "explain": "Non bloquant : la connexion s’établit en arrière-plan ; on réagit par événements.",
+          "span": 1,
+          "line": 10
+        },
+        {
+          "match": "this.ws.onopen = () =>",
+          "title": "À l’ouverture",
+          "explain": "Fonction fléchée : this désigne toujours l’instance du client. On remet le délai de reconnexion à zéro et on RÉ-ABONNE tous les topics (le serveur a oublié l’ancienne connexion).",
+          "span": 1,
+          "line": 11
+        },
+        {
+          "match": "try { msg = JSON.parse(ev.data); } catch { return; }",
+          "title": "Message illisible",
+          "explain": "JSON.parse lance une exception si le texte n’est pas du JSON : on ignore le message au lieu de planter.",
+          "span": 1,
+          "line": 17
+        },
+        {
+          "match": "if (!isUpdate(msg)) return;",
+          "title": "Validation à l’exécution",
+          "explain": "Les types TypeScript n’existent plus à l’exécution : on vérifie la forme réelle du message.",
+          "span": 1,
+          "line": 18
+        },
+        {
+          "match": "this.handlers.get(msg.topic)?.forEach",
+          "title": "Diffusion aux abonnés",
+          "explain": "?. : si personne n’est abonné à ce topic, rien ne se passe (pas d’erreur).",
+          "span": 1,
+          "line": 19
+        },
+        {
+          "match": "this.ws.onclose = () =>",
+          "title": "Reconnexion avec attente exponentielle",
+          "explain": "On réessaie après retryMs, puis on double le délai (plafonné à 10 s) pour ne pas saturer le serveur pendant une panne.",
+          "span": 4,
+          "line": 21
+        },
+        {
+          "match": "subscribe(topic: string, h: Handler): () => void",
+          "title": "Renvoyer une fonction de désabonnement",
+          "explain": "L’appelant garde la fonction renvoyée et l’appelle pour se désabonner : pas besoin de garder une référence au handler.",
+          "span": 1,
+          "line": 27
+        },
+        {
+          "match": "this.handlers.get(topic)!.add(h);",
+          "title": "Assertion non nulle",
+          "explain": "! dit au compilateur « je sais que ce n’est pas undefined » (on vient de le créer). À utiliser avec parcimonie.",
+          "span": 1,
+          "line": 32
+        },
+        {
+          "match": "if (this.ws?.readyState === WebSocket.OPEN)",
+          "title": "N’envoyer que si ouvert",
+          "explain": "send() sur une connexion pas encore ouverte lèverait une erreur.",
+          "span": 1,
+          "line": 37
+        },
+        {
+          "match": "function isUpdate(m: unknown): m is",
+          "title": "Garde de type",
+          "explain": "« m is … » : si la fonction renvoie true, TypeScript considère ensuite m comme ayant ce type.",
+          "span": 1,
+          "line": 41
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dec-raii",
+      "unit": "cpp-move",
+      "kind": "decode",
+      "title": "Une classe RAII en règle de 5",
+      "lang": "cpp",
+      "intro": "Une enveloppe autour d’un FILE* : non copiable, déplaçable.",
+      "code": "class FileHandle {\npublic:\n    explicit FileHandle(const std::string& path)\n        : f_(std::fopen(path.c_str(), \"a\"))\n    {\n        if (!f_) throw std::runtime_error(\"ouverture impossible : \" + path);\n    }\n\n    ~FileHandle() { if (f_) std::fclose(f_); }\n\n    FileHandle(const FileHandle&) = delete;\n    FileHandle& operator=(const FileHandle&) = delete;\n\n    FileHandle(FileHandle&& o) noexcept : f_(o.f_) { o.f_ = nullptr; }\n\n    FileHandle& operator=(FileHandle&& o) noexcept {\n        if (this != &o) {\n            if (f_) std::fclose(f_);\n            f_ = o.f_;\n            o.f_ = nullptr;\n        }\n        return *this;\n    }\n\n    void write(const std::string& line) { std::fputs((line + \"\\n\").c_str(), f_); }\n\nprivate:\n    std::FILE* f_ = nullptr;\n};",
+      "notes": [
+        {
+          "match": "explicit FileHandle(const std::string& path)",
+          "title": "Constructeur explicite",
+          "explain": "explicit empêche FileHandle h = \"log.txt\"; (conversion implicite qui ouvrirait un fichier en cachette).",
+          "span": 1,
+          "line": 2
+        },
+        {
+          "match": ": f_(std::fopen(path.c_str(), \"a\"))",
+          "title": "Acquisition",
+          "explain": "La ressource est acquise dans la liste d’initialisation. c_str() donne la chaîne C attendue par fopen.",
+          "span": 1,
+          "line": 3
+        },
+        {
+          "match": "if (!f_) throw",
+          "title": "Échec = pas d’objet",
+          "explain": "Si l’ouverture échoue, on lance : l’objet n’existe jamais à moitié construit.",
+          "span": 1,
+          "line": 5
+        },
+        {
+          "match": "~FileHandle() { if (f_) std::fclose(f_); }",
+          "title": "Libération",
+          "explain": "Appelé automatiquement en fin de portée ou pendant une exception. Le test protège les objets déplacés (f_ == nullptr).",
+          "span": 1,
+          "line": 8
+        },
+        {
+          "match": "FileHandle(const FileHandle&) = delete;",
+          "title": "Copie interdite",
+          "explain": "Un fichier ouvert est une ressource unique : deux objets ne doivent pas le fermer chacun.",
+          "span": 2,
+          "line": 10
+        },
+        {
+          "match": "FileHandle(FileHandle&& o) noexcept",
+          "title": "Constructeur de déplacement",
+          "explain": "On vole le pointeur, puis on vide la source. noexcept permet à std::vector<FileHandle> de déplacer lors d’une réallocation.",
+          "span": 1,
+          "line": 13
+        },
+        {
+          "match": "FileHandle& operator=(FileHandle&& o) noexcept",
+          "title": "Affectation par déplacement",
+          "explain": "L’objet existe déjà : on ferme SA ressource avant de prendre celle de o. Le test this != &o protège contre h = std::move(h).",
+          "span": 1,
+          "line": 15
+        },
+        {
+          "match": "return *this;",
+          "title": "Renvoyer une référence",
+          "explain": "Permet d’enchaîner a = b = std::move(c) comme pour les types de base.",
+          "span": 1,
+          "line": 21
+        }
+      ],
+      "caveat": null
+    },
+    {
+      "id": "dbg-callback-dangling",
+      "unit": "conc-race",
+      "kind": "debug",
+      "title": "Le compteur qui plante au hasard",
+      "lang": "cpp",
+      "intro": "Le programme compte les messages reçus. Il plante parfois quelques secondes après le démarrage. Touche la ou les lignes fautives.",
+      "code": "class Stats {\npublic:\n    void attacher(Bus& bus) {\n        int recus = 0;\n        bus.onMessage([&](const Message& m) {\n            ++recus;\n            if (m.urgent) ++urgents_;\n            if (recus % 100 == 0)\n                std::cout << recus << \" messages\\n\";\n        });\n    }\n    int urgents() const { return urgents_; }\n\nprivate:\n    int urgents_ = 0;\n};\n\nint main() {\n    Bus bus;\n    Stats stats;\n    stats.attacher(bus);\n    bus.demarrer();          // appelle les callbacks depuis son thread réseau\n    while (true) {\n        std::this_thread::sleep_for(std::chrono::seconds(1));\n        std::cout << \"urgents : \" << stats.urgents() << \"\\n\";\n    }\n}",
+      "bugs": [
+        {
+          "match": "int recus = 0;",
+          "explain": "recus est une variable LOCALE de attacher() : elle est détruite au retour de la fonction.",
+          "line": 3
+        },
+        {
+          "match": "bus.onMessage([&](const Message& m) {",
+          "explain": "[&] capture recus PAR RÉFÉRENCE. Le callback est appelé bien après le retour d’attacher() : la référence est pendante (comportement indéfini).",
+          "line": 4
+        },
+        {
+          "match": "if (m.urgent) ++urgents_;",
+          "explain": "Deuxième problème : urgents_ est incrémenté par le thread réseau et lu par main sans synchronisation : data race.",
+          "line": 6
+        }
+      ],
+      "hints": [
+        "Quand le callback est-il exécuté, par rapport au retour de attacher() ?",
+        "Que devient une variable locale quand la fonction se termine ? Que capture [&] ?",
+        "Combien de threads touchent urgents_ ?"
+      ],
+      "solution": "Faire de recus un membre (ou capturer [recus = 0] avec mutable) ; rendre urgents_ std::atomic<int> (ou le protéger par un mutex). Règle : un callback stocké ne doit jamais capturer une locale par référence.",
+      "caveat": null
+    },
+    {
+      "id": "dbg-queue",
+      "unit": "conc-sync",
+      "kind": "debug",
+      "title": "La file qui perd des messages",
+      "lang": "cpp",
+      "intro": "Un consommateur traite les messages d’une file partagée. Sous charge, il plante ou traite une file vide. Trouve les défauts.",
+      "code": "std::mutex m;\nstd::condition_variable cv;\nstd::queue<Message> q;\nbool fini = false;\n\nvoid producteur(const Message& msg) {\n    std::lock_guard<std::mutex> lk(m);\n    q.push(msg);\n    cv.notify_one();\n}\n\nvoid consommateur() {\n    while (true) {\n        if (q.empty()) {\n            std::unique_lock<std::mutex> lk(m);\n            cv.wait(lk);\n        }\n        Message msg = q.front();\n        q.pop();\n        traiter(msg);\n        if (fini) break;\n    }\n}",
+      "bugs": [
+        {
+          "match": "if (q.empty()) {",
+          "explain": "q.empty() est lu SANS verrou, alors que le producteur modifie q : data race.",
+          "line": 13
+        },
+        {
+          "match": "cv.wait(lk);",
+          "explain": "wait sans prédicat : un réveil intempestif, ou une notification envoyée juste avant l’attente, laisse repartir avec une file vide (ou dormir pour toujours).",
+          "line": 15
+        },
+        {
+          "match": "Message msg = q.front();",
+          "explain": "front() et pop() s’exécutent HORS verrou (le unique_lock a été détruit à la fin du bloc if) : data race avec push, et front() sur une file éventuellement vide.",
+          "line": 17
+        }
+      ],
+      "hints": [
+        "Quelles lignes accèdent à q ? Lesquelles tiennent le mutex à ce moment ?",
+        "Que se passe-t-il si le thread est réveillé sans qu’il y ait de message ?",
+        "Jusqu’où vit le unique_lock créé dans le if ?"
+      ],
+      "solution": "Prendre le verrou pour TOUT accès : unique_lock en début de boucle, cv.wait(lk, [&]{ return fini || !q.empty(); }), sortir si fini et vide, déplacer le message, relâcher le verrou, PUIS traiter (hors verrou). fini doit aussi être lu sous verrou (ou atomique).",
+      "caveat": null
+    },
+    {
+      "id": "dbg-deadlock",
+      "unit": "conc-sync",
+      "kind": "debug",
+      "title": "Le virement qui gèle tout",
+      "lang": "cpp",
+      "intro": "Deux threads font des virements dans les deux sens. Le programme se fige après quelques secondes.",
+      "code": "struct Compte {\n    std::mutex m;\n    double solde = 0;\n};\n\nvoid virer(Compte& de, Compte& vers, double montant) {\n    std::lock_guard<std::mutex> a(de.m);\n    std::lock_guard<std::mutex> b(vers.m);\n    de.solde -= montant;\n    vers.solde += montant;\n}\n\nint main() {\n    Compte x, y;\n    std::thread t1([&] { for (int i = 0; i < 100000; ++i) virer(x, y, 1); });\n    std::thread t2([&] { for (int i = 0; i < 100000; ++i) virer(y, x, 1); });\n    t1.join();\n    t2.join();\n}",
+      "bugs": [
+        {
+          "match": "std::lock_guard<std::mutex> a(de.m);",
+          "explain": "t1 prend x.m puis attend y.m ; t2 prend y.m puis attend x.m : chacun attend l’autre pour toujours (deadlock).",
+          "line": 6
+        },
+        {
+          "match": "std::lock_guard<std::mutex> b(vers.m);",
+          "explain": "Le second verrou est pris dans un ordre qui dépend des arguments : l’ordre d’acquisition n’est pas global.",
+          "line": 7
+        }
+      ],
+      "hints": [
+        "Dans quel ordre t1 prend-il les deux verrous ? Et t2 ?",
+        "Que se passe-t-il si chacun a obtenu son premier verrou ?"
+      ],
+      "solution": "Prendre les deux verrous en une fois : std::scoped_lock lk(de.m, vers.m); (algorithme sans interblocage), ou imposer un ordre global (ex. par adresse). Cas particulier : de == vers.",
+      "caveat": null
+    },
+    {
+      "id": "dbg-qos",
+      "unit": "dds-qos",
+      "kind": "debug",
+      "title": "Le moniteur qui ne reçoit jamais rien",
+      "lang": "cpp",
+      "intro": "Le publisher tourne, le moniteur aussi, même domaine, même topic. Le moniteur n’affiche rien. Trouve pourquoi.",
+      "code": "// --- publisher.cpp ---\nDataWriterQos wq = DATAWRITER_QOS_DEFAULT;\nwq.reliability().kind = BEST_EFFORT_RELIABILITY_QOS;\nwq.durability().kind = VOLATILE_DURABILITY_QOS;\nDataWriter* w = pub->create_datawriter(topic, wq);\n\nStatus s;\ns.running(true);\nw->write(&s);                    // une seule fois, au démarrage\n\n// --- monitor.cpp (lancé 10 s plus tard) ---\nDataReaderQos rq = DATAREADER_QOS_DEFAULT;\nrq.reliability().kind = RELIABLE_RELIABILITY_QOS;\nrq.durability().kind = TRANSIENT_LOCAL_DURABILITY_QOS;\nDataReader* r = sub->create_datareader(topic, rq, &listener);",
+      "bugs": [
+        {
+          "match": "wq.reliability().kind = BEST_EFFORT_RELIABILITY_QOS;",
+          "explain": "Le lecteur demande RELIABLE alors que le writer n’offre que BEST_EFFORT : demandé > offert, les deux ne s’associent jamais.",
+          "line": 2
+        },
+        {
+          "match": "wq.durability().kind = VOLATILE_DURABILITY_QOS;",
+          "explain": "Le lecteur demande TRANSIENT_LOCAL, le writer n’offre que VOLATILE : autre incompatibilité. Et même compatible, un writer VOLATILE ne rejouerait pas le statut à un moniteur arrivé 10 s après.",
+          "line": 3
+        },
+        {
+          "match": "w->write(&s);                    // une seule fois, au démarrage",
+          "explain": "Le statut n’est écrit qu’une fois, avant toute découverte : sans durabilité adaptée, aucun lecteur ne le recevra jamais.",
+          "line": 8
+        }
+      ],
+      "hints": [
+        "Compare les QoS demandées par le lecteur et offertes par le writer, une par une.",
+        "Rappel : il faut demandé ≤ offert pour chaque QoS RxO.",
+        "Quand le statut est-il écrit, et quand le moniteur arrive-t-il ?"
+      ],
+      "solution": "Côté writer : RELIABLE + TRANSIENT_LOCAL + KEEP_LAST 1, pour qu’un lecteur arrivé tard reçoive l’état courant. Vérifier current_count (matched) pour diagnostiquer. Republier sur changement d’état.",
+      "caveat": "Code inspiré de l’API Fast DDS 2.x, simplifié pour l’étude (gestion d’erreurs réduite)."
+    },
+    {
+      "id": "dbg-cycle",
+      "unit": "cpp-smart",
+      "kind": "debug",
+      "title": "Les sessions qui ne meurent jamais",
+      "lang": "cpp",
+      "intro": "Chaque client web qui se déconnecte devrait libérer sa session. La mémoire du serveur grossit pourtant sans arrêt.",
+      "code": "struct Session;\n\nstruct Client {\n    std::string nom;\n    std::shared_ptr<Session> session;\n};\n\nstruct Session {\n    int id;\n    std::shared_ptr<Client> client;\n    std::vector<char> tampon = std::vector<char>(1 << 20);\n};\n\nvoid connexion(std::vector<std::shared_ptr<Client>>& clients, std::string nom) {\n    auto c = std::make_shared<Client>();\n    c->nom = std::move(nom);\n    c->session = std::make_shared<Session>();\n    c->session->client = c;\n    clients.push_back(c);\n}\n\nvoid deconnexion(std::vector<std::shared_ptr<Client>>& clients, const std::string& nom) {\n    std::erase_if(clients, [&](const auto& c) { return c->nom == nom; });\n}",
+      "bugs": [
+        {
+          "match": "std::shared_ptr<Client> client;",
+          "explain": "La session POSSÈDE son client et le client possède sa session : cycle. Après erase_if, chaque compteur reste à 1 : ni le client ni la session (et son tampon de 1 Mo) ne sont détruits.",
+          "line": 9
+        },
+        {
+          "match": "c->session->client = c;",
+          "explain": "C’est cette ligne qui ferme le cycle.",
+          "line": 17
+        }
+      ],
+      "hints": [
+        "Qui possède qui ? Dessine les flèches de propriété.",
+        "Après erase_if, quel est le compteur de références du Client ? de la Session ?"
+      ],
+      "solution": "La session doit OBSERVER son client : std::weak_ptr<Client> client; et utiliser client.lock() avant de s’en servir.",
+      "caveat": null
+    },
+    {
+      "id": "dbg-js-async",
+      "unit": "web-async",
+      "kind": "debug",
+      "title": "L’erreur qui n’est jamais affichée",
+      "lang": "ts",
+      "intro": "Le bouton « Démarrer » envoie une commande à la passerelle. Quand la passerelle refuse, rien ne s’affiche, et une erreur « Uncaught (in promise) » apparaît dans la console.",
+      "code": "async function envoyerCommande(type: string): Promise<void> {\n  const rep = await fetch(\"/api/commande\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\" },\n    body: JSON.stringify({ type }),\n  });\n  if (!rep.ok) throw new Error(`refusée : ${rep.status}`);\n}\n\ndocument.getElementById(\"start\")!.addEventListener(\"click\", () => {\n  try {\n    envoyerCommande(\"START\");\n    afficher(\"Commande envoyée\");\n  } catch (e) {\n    afficherErreur(String(e));\n  }\n});\n\nasync function toutArreter(ids: string[]) {\n  ids.forEach(async (id) => {\n    await envoyerCommande(\"STOP \" + id);\n  });\n  afficher(\"Tous arrêtés\");\n}",
+      "bugs": [
+        {
+          "match": "envoyerCommande(\"START\");",
+          "explain": "La Promise n’est pas attendue : le try se termine avant le rejet, le catch ne voit rien, et « Commande envoyée » s’affiche même en cas d’échec.",
+          "line": 11
+        },
+        {
+          "match": "ids.forEach(async (id) => {",
+          "explain": "forEach n’attend pas les fonctions async : « Tous arrêtés » s’affiche avant la fin, et les rejets ne sont jamais attrapés.",
+          "line": 19
+        }
+      ],
+      "hints": [
+        "Qu’est-ce que renvoie envoyerCommande ? Qu’en fait le gestionnaire de clic ?",
+        "Un try / catch synchrone peut-il attraper un rejet qui arrive plus tard ?",
+        "forEach attend-il le résultat de ses callbacks ?"
+      ],
+      "solution": "Rendre le gestionnaire async et faire await envoyerCommande(\"START\") dans le try. Pour plusieurs commandes : await Promise.all(ids.map(id => envoyerCommande(\"STOP \" + id))) (ou une boucle for…of avec await pour un envoi séquentiel).",
+      "caveat": null
+    },
+    {
+      "id": "dbg-endian",
+      "unit": "net-binary",
+      "kind": "debug",
+      "title": "Le décodeur qui lit n’importe quoi",
+      "lang": "cpp",
+      "intro": "Le protocole (comme DIS) transmet ses entiers en big-endian. Le décodeur lit des longueurs absurdes sur un PC x86.",
+      "code": "struct Entete {\n    uint8_t version;\n    uint8_t type;\n    uint16_t longueur;\n    uint32_t horodatage;\n};\n\nstd::optional<Entete> lire(const std::vector<uint8_t>& buf) {\n    if (buf.size() < 8) return std::nullopt;\n    Entete e;\n    e.version = buf[0];\n    e.type = buf[1];\n    e.longueur = buf[2] | (buf[3] << 8);\n    std::memcpy(&e.horodatage, &buf[4], 4);\n    if (e.longueur > buf.size()) return std::nullopt;\n    return e;\n}",
+      "bugs": [
+        {
+          "match": "e.longueur = buf[2] | (buf[3] << 8);",
+          "explain": "Cette formule lit en little-endian : buf[2] est pris comme octet de poids faible. En big-endian, c’est l’inverse : (buf[2] << 8) | buf[3].",
+          "line": 12
+        },
+        {
+          "match": "std::memcpy(&e.horodatage, &buf[4], 4);",
+          "explain": "memcpy recopie les octets dans l’ordre natif de la machine (little-endian sur x86) : la valeur est inversée. Il faut convertir (ntohl) ou assembler octet par octet.",
+          "line": 13
+        }
+      ],
+      "hints": [
+        "Dans quel ordre sont les octets sur le réseau ? Et en mémoire sur x86 ?",
+        "Avec les octets 0x00 0x10, quelle longueur attend-on ? Que calcule le code ?"
+      ],
+      "solution": "longueur = (buf[2] << 8) | buf[3]; horodatage = (uint32_t(buf[4]) << 24) | (buf[5] << 16) | (buf[6] << 8) | buf[7]; (ou memcpy puis ntohl). Garder la vérification de taille avant de lire.",
+      "caveat": null
+    },
+    {
+      "id": "dbg-perf",
+      "unit": "algo-bigo",
+      "kind": "debug",
+      "title": "La passerelle qui rame à 20 000 entités",
+      "lang": "cpp",
+      "intro": "À chaque mise à jour reçue, la passerelle met à jour la position dans sa liste. Au-delà de 20 000 entités, le CPU sature. Trouve le goulot d’étranglement.",
+      "code": "struct Etat { uint32_t id; double x, y; };\n\nclass Registre {\npublic:\n    void mettreAJour(const Etat& nouv) {\n        for (auto& e : etats_) {\n            if (e.id == nouv.id) { e = nouv; return; }\n        }\n        etats_.push_back(nouv);\n    }\n\n    std::vector<Etat> instantane() const { return etats_; }\n\nprivate:\n    std::vector<Etat> etats_;\n};\n// appelé 50 000 fois par seconde",
+      "bugs": [
+        {
+          "match": "for (auto& e : etats_) {",
+          "explain": "Recherche linéaire O(n) à CHAQUE mise à jour : 20 000 entités × 50 000 mises à jour/s = jusqu’à un milliard de comparaisons par seconde.",
+          "line": 5
+        },
+        {
+          "match": "std::vector<Etat> instantane() const { return etats_; }",
+          "explain": "Copie complète du vecteur à chaque instantané : O(n) en temps et en mémoire. À surveiller selon sa fréquence d’appel.",
+          "line": 11
+        }
+      ],
+      "hints": [
+        "Combien de comparaisons coûte une mise à jour quand il y a n entités ?",
+        "Quelle structure permet de retrouver un id en O(1) en moyenne ?"
+      ],
+      "solution": "Indexer par id : std::unordered_map<uint32_t, Etat> (insert_or_assign en O(1) moyen). Pour les instantanés, n’envoyer que les changements, ou réutiliser un tampon.",
+      "caveat": null
+    },
+    {
+      "id": "dbg-iter",
+      "unit": "algo-bigo",
+      "kind": "debug",
+      "title": "La purge qui plante",
+      "lang": "cpp",
+      "intro": "On retire les entités inactives d’un vecteur. Le programme plante (ou saute des éléments) de façon aléatoire.",
+      "code": "void purger(std::vector<Entite>& v) {\n    for (auto it = v.begin(); it != v.end(); ++it) {\n        if (!it->active)\n            v.erase(it);\n    }\n}",
+      "bugs": [
+        {
+          "match": "v.erase(it);",
+          "explain": "erase invalide it (et les itérateurs suivants) ; le ++it suivant utilise un itérateur invalide : comportement indéfini. Et même sans plantage, l’élément qui suit est sauté.",
+          "line": 3
+        }
+      ],
+      "hints": [
+        "Que devient un itérateur après erase sur un vector ?",
+        "Que renvoie erase ?"
+      ],
+      "solution": "it = v.erase(it); dans le if, et ++it seulement sinon. Ou plus simple en C++20 : std::erase_if(v, [](const Entite& e) { return !e.active; }); (une seule passe, O(n)).",
+      "caveat": null
+    },
+    {
+      "id": "dbg-move",
+      "unit": "cpp-move",
+      "kind": "debug",
+      "title": "Le journal qui ferme deux fois",
+      "lang": "cpp",
+      "intro": "Une classe de journal est rangée dans un std::vector. Le programme plante parfois à la fermeture.",
+      "code": "class Journal {\npublic:\n    explicit Journal(const char* chemin) : f_(std::fopen(chemin, \"a\")) {}\n    ~Journal() { std::fclose(f_); }\n\n    Journal(Journal&& o) noexcept : f_(o.f_) {}\n\n    void ecrire(const char* s) { std::fputs(s, f_); }\n\nprivate:\n    std::FILE* f_;\n};\n\nint main() {\n    std::vector<Journal> journaux;\n    journaux.emplace_back(\"a.log\");\n    journaux.emplace_back(\"b.log\");   // réallocation : les éléments sont déplacés\n}",
+      "bugs": [
+        {
+          "match": "Journal(Journal&& o) noexcept : f_(o.f_) {}",
+          "explain": "Le déplacement copie le pointeur sans vider la source : deux objets possèdent le même FILE*. À la réallocation, l’ancien objet est détruit et ferme le fichier que le nouveau utilise encore.",
+          "line": 5
+        },
+        {
+          "match": "~Journal() { std::fclose(f_); }",
+          "explain": "Pas de test : fclose sur un pointeur nul (objet déplacé, ou fopen qui a échoué) est un comportement indéfini.",
+          "line": 3
+        },
+        {
+          "match": "explicit Journal(const char* chemin) : f_(std::fopen(chemin, \"a\")) {}",
+          "explain": "L’échec de fopen n’est pas traité : l’objet existe avec f_ nul.",
+          "line": 2
+        }
+      ],
+      "hints": [
+        "Après le déplacement, combien d’objets pointent vers le même FILE* ?",
+        "Que se passe-t-il quand le vector détruit les anciens éléments après réallocation ?"
+      ],
+      "solution": "Déplacement : f_(o.f_) { o.f_ = nullptr; } ; destructeur : if (f_) std::fclose(f_); ; constructeur : lancer une exception si fopen échoue ; supprimer la copie (= delete) et écrire l’affectation par déplacement (règle de 5). Ou envelopper le FILE* dans un unique_ptr avec suppresseur.",
+      "caveat": null
+    }
+  ]
+}
