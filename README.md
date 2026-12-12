@@ -82,3 +82,7 @@ Publier une mise à jour : `git add -A && git commit -m "…" && git push && git
 - **Quiz** (ancien mode Leçon) : 116 questions au total.
 - Contenus générés depuis `content/courses_src.py` et `content/code_src.py` (lancer les deux scripts après modification). Audit détaillé : `AUDIT.md`.
 - Testé : 15 tests Node ; parcours complet en émulation Pixel 7 (64 cartes, 8 schémas manipulés, 16 quiz d'unité, 16 codes), aucune erreur JavaScript ; version fichier unique testée hors serveur.
+
+### 12/12/2026 (soir) — Navigation mobile, architecture, glossaire, fiches
+
+Barre d'onglets mobile et page « Plus » ; code avec retour à la ligne et taille réglable ; catégorie « Architecture et qualité » (4 notions, schéma d'architecture de passerelle) ; code pour toutes les notions (31 exercices) ; 3 vérifications par leçon ; glossaire de 103 termes ; fiches de synthèse avec réponses masquables et export Markdown. Sources : `content/courses_src.py`, `content/code_src.py`, `content/glossary_src.py`. Testé : parcours complet en émulation iPhone 13 (121 cartes, 9 schémas, 31 codes, glossaire, fiches, bascule de thème), aucune erreur JavaScript ; 15 tests Node.

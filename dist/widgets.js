@@ -241,4 +241,38 @@ function growth(el) {
   el.querySelector('.w-r').oninput = draw; draw();
 }
 
-export const WIDGETS = {stackHeap, refCount, threadRace, qosLab, eventLoop, bytesLab, tcpUdp, growth};
+
+// ---------- 9. Architecture d’une passerelle DDS → Web ----------
+const ARCH = {
+  good: {label: 'Architecture découplée', nodes: [
+    {id: 'reader', name: 'Reader DDS', th: 'thread DDS', role: 'Reçoit les échantillons (callback). Ne fait que convertir le minimum et déposer dans la file : il ne doit jamais bloquer.', dep: 'simbridge::dds (façade DDS)'},
+    {id: 'conv', name: 'Adaptateur', th: 'thread DDS', role: 'Traduit l’échantillon DDS en objet du modèle (Adapter). Le reste du code ne voit pas les types générés.', dep: 'types IDL → modèle'},
+    {id: 'state', name: 'Registre d’état', th: 'thread diffusion', role: 'Garde le dernier état par entité (unordered_map). Sert l’état initial aux clients qui se connectent.', dep: 'modèle'},
+    {id: 'fanout', name: 'Diffuseur', th: 'thread diffusion', role: 'Pour chaque mise à jour, la sérialise une fois en JSON, puis la dépose dans la file de CHAQUE client abonné.', dep: 'registre, sessions'},
+    {id: 'session', name: 'Session client (×N)', th: 'E/S réseau', role: 'Une file BORNÉE par client. Si elle est pleine : coalescence par entité pour les états (Strategy). Un client lent ne ralentit que lui-même.', dep: 'WebSocket (Boost.Beast)'},
+    {id: 'cmd', name: 'Validateur de commandes', th: 'E/S réseau', role: 'Vérifie forme, valeurs et droits d’une commande reçue du navigateur avant toute publication. Rejette et répond sinon.', dep: 'modèle'},
+    {id: 'writer', name: 'Writer DDS', th: 'E/S réseau', role: 'Publie la commande validée dans DDS (RELIABLE, VOLATILE).', dep: 'simbridge::dds'}],
+    note: 'Chaque frontière de thread passe par une file. Le cœur (registre, diffuseur, validateur) ne dépend ni de DDS ni de WebSocket : il se teste avec des fakes.'},
+  naive: {label: 'Version naïve', nodes: [
+    {id: 'reader', name: 'Callback DDS', th: 'thread DDS', role: 'Convertit en JSON PUIS envoie directement à chaque client, de façon bloquante, dans le callback.', dep: 'DDS + WebSocket mélangés', bad: true},
+    {id: 'session', name: 'Clients WebSocket', th: 'thread DDS !', role: 'Un client lent (réseau mobile) bloque l’envoi… donc le thread DDS… donc TOUS les clients et tous les topics.', dep: '—', bad: true},
+    {id: 'cmd', name: 'Commande reçue', th: 'E/S réseau', role: 'Publiée telle quelle dans DDS, sans validation : un message mal formé ou malveillant atteint le simulateur.', dep: 'aucune validation', bad: true}],
+    note: 'Fort couplage : impossible à tester sans DDS ni navigateur, vitesses couplées, aucune défense contre les entrées invalides.'},
+};
+function gatewayArch(el) {
+  let v = 'good';
+  el.innerHTML = `<div class="w-row"><button data-v="good">Architecture découplée</button><button data-v="naive">Version naïve</button></div><div class="w-arch"></div><div class="w-panel w-note"></div><p class="w-mut"></p>`;
+  const draw = sel => {
+    const A = ARCH[v];
+    el.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('w-on', b.dataset.v === v));
+    el.querySelector('.w-arch').innerHTML = A.nodes.map((n, i) => `${i ? '<span class="w-arrow">↓</span>' : ''}<button class="w-node ${n.bad ? 'w-badnode' : ''} ${sel === n.id ? 'w-on' : ''}" data-n="${n.id}"><b>${h(n.name)}</b><small>${h(n.th)}</small></button>`).join('');
+    const n = A.nodes.find(x => x.id === sel);
+    el.querySelector('.w-panel').innerHTML = n ? `<b>${h(n.name)}</b> — ${h(n.role)}<br><span class="w-mut">Thread : ${h(n.th)} · dépend de : ${h(n.dep)}</span>` : 'Touche un composant.';
+    el.querySelector('p.w-mut').textContent = A.note;
+    el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => draw(b.dataset.n));
+  };
+  el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { v = b.dataset.v; draw(); });
+  draw();
+}
+
+export const WIDGETS = {stackHeap, refCount, threadRace, qosLab, eventLoop, bytesLab, tcpUdp, growth, gatewayArch};

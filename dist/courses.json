@@ -44,6 +44,28 @@
               ],
               "answer": 0,
               "explain": "Le cadre est dépilé au retour. La mémoire peut être réutilisée par l’appel suivant : lire ou écrire par ce pointeur est indéfini."
+            },
+            {
+              "type": "check",
+              "prompt": "Qui libère les éléments d’un std::vector local ?",
+              "options": [
+                "Son destructeur, appelé automatiquement en fin de portée.",
+                "Le système, quand le programme se termine.",
+                "Personne : il faut appeler delete sur chaque élément."
+              ],
+              "answer": 0,
+              "explain": "RAII : le vector possède son tampon."
+            },
+            {
+              "type": "check",
+              "prompt": "Une récursion sans condition d’arrêt finit par…",
+              "options": [
+                "déborder la pile (stack overflow).",
+                "remplir le tas jusqu’à la fuite.",
+                "boucler indéfiniment sans conséquence."
+              ],
+              "answer": 0,
+              "explain": "Chaque appel empile un cadre."
             }
           ],
           "quiz": [
@@ -52,6 +74,12 @@
             "c-sh-leak",
             "c-sh-uaf",
             "c-sh-speed"
+          ],
+          "keypoints": [
+            "Pile : locales, automatique, rapide, petite (quelques Mo par thread).",
+            "Tas : allocation dynamique, durée de vie libre, il faut un propriétaire qui libère.",
+            "Un objet RAII sur la pile peut gérer un bloc du tas (vector, string, unique_ptr).",
+            "Erreurs : fuite, double libération, use-after-free, pointeur vers une locale détruite."
           ]
         },
         {
@@ -92,6 +120,28 @@
               ],
               "answer": 0,
               "explain": "Chacun garde l’autre en vie. Une des deux relations doit être un weak_ptr."
+            },
+            {
+              "type": "check",
+              "prompt": "Quel pointeur par défaut pour un propriétaire unique ?",
+              "options": [
+                "std::unique_ptr",
+                "std::shared_ptr",
+                "un pointeur brut avec delete"
+              ],
+              "answer": 0,
+              "explain": "Coût nul, intention claire."
+            },
+            {
+              "type": "check",
+              "prompt": "w.lock() renvoie un shared_ptr vide. Que cela signifie-t-il ?",
+              "options": [
+                "L’objet observé a déjà été détruit.",
+                "Le weak_ptr a été copié trop de fois.",
+                "Un autre thread tient un verrou sur l’objet."
+              ],
+              "answer": 0,
+              "explain": "On teste et on abandonne, sans plantage."
             }
           ],
           "quiz": [
@@ -100,6 +150,12 @@
             "c-sp-weak",
             "c-sp-makeshared",
             "c-sp-raii-lock"
+          ],
+          "keypoints": [
+            "RAII : constructeur acquiert, destructeur libère, même en cas d’exception.",
+            "unique_ptr : un propriétaire, non copiable, déplaçable ; choix par défaut.",
+            "shared_ptr : compteur de références ; détruit au dernier propriétaire.",
+            "weak_ptr : observe sans posséder ; lock() ; casse les cycles."
           ]
         },
         {
@@ -142,6 +198,28 @@
               ],
               "answer": 0,
               "explain": "std::move est un static_cast<T&&>. Sans constructeur de déplacement, la copie est utilisée."
+            },
+            {
+              "type": "check",
+              "prompt": "Après std::move(a), a est…",
+              "options": [
+                "valide mais non spécifié.",
+                "toujours détruit.",
+                "inchangé."
+              ],
+              "answer": 0,
+              "explain": "On peut le détruire ou lui réaffecter une valeur."
+            },
+            {
+              "type": "check",
+              "prompt": "Une classe possède un FILE* brut. Quelle règle s’applique ?",
+              "options": [
+                "Règle de 5",
+                "Règle de 0",
+                "Aucune"
+              ],
+              "answer": 0,
+              "explain": "Destructeur, copies et déplacements à définir ou supprimer."
             }
           ],
           "quiz": [
@@ -150,6 +228,12 @@
             "c-mv-noexcept",
             "c-mv-rule0",
             "c-mv-shallow"
+          ],
+          "keypoints": [
+            "std::move est un cast vers T&& ; le constructeur de déplacement fait le travail.",
+            "Déplacer = voler la ressource puis vider la source.",
+            "noexcept sur le déplacement permet à vector de déplacer lors d’une réallocation.",
+            "Règle de 0 par défaut ; règle de 5 pour une enveloppe de ressource brute."
           ]
         }
       ]
@@ -205,6 +289,28 @@
               ],
               "answer": 0,
               "explain": "Il faut une opération composée atomique : fetch_add(1) ou ++x sur l’atomique."
+            },
+            {
+              "type": "check",
+              "prompt": "Quelle protection pour un compteur partagé incrémenté par deux threads ?",
+              "options": [
+                "std::atomic<int> avec fetch_add, ou un mutex.",
+                "volatile int.",
+                "Aucune si l’incrément est rare."
+              ],
+              "answer": 0,
+              "explain": "volatile n’est pas un outil de synchronisation."
+            },
+            {
+              "type": "check",
+              "prompt": "Détruire un std::thread joignable provoque…",
+              "options": [
+                "std::terminate.",
+                "un detach automatique.",
+                "un join automatique."
+              ],
+              "answer": 0,
+              "explain": "C’est std::jthread qui fait le join."
             }
           ],
           "quiz": [
@@ -213,6 +319,12 @@
             "c-rc-ub",
             "c-rc-flag",
             "c-rc-critical"
+          ],
+          "keypoints": [
+            "Les threads partagent le tas et les globales ; chacun a sa pile.",
+            "Data race = comportement indéfini, pas seulement un résultat faux.",
+            "mutex + lock_guard, atomic (opération indivisible), ou pas de partage (messages).",
+            "join ou detach avant destruction d’un std::thread ; jthread joint tout seul."
           ]
         },
         {
@@ -255,6 +367,28 @@
               ],
               "answer": 0,
               "explain": "Sans prédicat, un réveil intempestif ou une notification déjà passée cassent l’attente."
+            },
+            {
+              "type": "check",
+              "prompt": "Pour attendre une condition, on utilise wait avec…",
+              "options": [
+                "un prédicat et un unique_lock.",
+                "un lock_guard et un sleep.",
+                "une boucle active sur un bool."
+              ],
+              "answer": 0,
+              "explain": "Réveils intempestifs et notifications précoces gérés."
+            },
+            {
+              "type": "check",
+              "prompt": "Deux mutex à prendre ensemble sans deadlock :",
+              "options": [
+                "std::scoped_lock lk(a, b);",
+                "deux lock_guard dans un ordre aléatoire",
+                "try_lock en boucle infinie"
+              ],
+              "answer": 0,
+              "explain": "Ou un ordre global strict."
             }
           ],
           "quiz": [
@@ -263,6 +397,12 @@
             "c-sy-bounded",
             "c-sy-callback-lock",
             "c-sy-notify"
+          ],
+          "keypoints": [
+            "condition_variable + unique_lock + prédicat.",
+            "Producteur / consommateur : file bornée et politique de saturation (backpressure).",
+            "Deadlock : ordre global des verrous, scoped_lock, jamais de code inconnu sous verrou.",
+            "Sections critiques courtes : copier sous verrou, traiter hors verrou."
           ]
         }
       ]
@@ -311,6 +451,28 @@
               ],
               "answer": 0,
               "explain": "MQTT : client ↔ broker (TCP). DDS : participants découverts dynamiquement, RTPS (UDP par défaut)."
+            },
+            {
+              "type": "check",
+              "prompt": "Deux applications DDS sur des domaines différents…",
+              "options": [
+                "ne se voient pas.",
+                "se voient avec un retard.",
+                "partagent seulement les topics RELIABLE."
+              ],
+              "answer": 0,
+              "explain": "Le domaine isole."
+            },
+            {
+              "type": "check",
+              "prompt": "Qu’apporte le protocole DDSI-RTPS ?",
+              "options": [
+                "L’interopérabilité entre implémentations.",
+                "La gestion du temps logique.",
+                "Le chiffrement des données."
+              ],
+              "answer": 0,
+              "explain": "Le « wire protocol » standard."
             }
           ],
           "quiz": [
@@ -319,6 +481,12 @@
             "c-dds-rtps",
             "c-dds-idl",
             "c-dds-late-write"
+          ],
+          "keypoints": [
+            "Pub / sub centré données, sans broker, découverte automatique.",
+            "Entités : Domain, Participant, Topic, Publisher / DataWriter, Subscriber / DataReader.",
+            "Types en IDL, code généré (sérialisation CDR).",
+            "Association si : même domaine, même topic, types compatibles, QoS compatibles."
           ]
         },
         {
@@ -360,6 +528,28 @@
               ],
               "answer": 0,
               "explain": "Les 3 000 publications sont des échantillons répartis sur 5 instances."
+            },
+            {
+              "type": "check",
+              "prompt": "Deux positions successives du même véhicule sont…",
+              "options": [
+                "deux samples de la même instance.",
+                "deux instances.",
+                "deux topics."
+              ],
+              "answer": 0,
+              "explain": "La clé identifie l’instance."
+            },
+            {
+              "type": "check",
+              "prompt": "take() par rapport à read() :",
+              "options": [
+                "retire les échantillons du cache.",
+                "attend l’arrivée d’une donnée.",
+                "lit tous les topics."
+              ],
+              "answer": 0,
+              "explain": "read les laisse."
             }
           ],
           "quiz": [
@@ -368,6 +558,12 @@
             "c-in-dispose",
             "c-in-history",
             "c-in-waitset"
+          ],
+          "keypoints": [
+            "@key → instance ; chaque publication → sample.",
+            "L’historique (KEEP_LAST n) se compte par instance.",
+            "take retire, read laisse ; valid_data = false signale un changement d’état.",
+            "dispose → NOT_ALIVE_DISPOSED ; plus de writers → NOT_ALIVE_NO_WRITERS."
           ]
         },
         {
@@ -414,6 +610,28 @@
               ],
               "answer": 0,
               "explain": "La durabilité décide du rejeu ; l’historique décide de ce qui est gardé."
+            },
+            {
+              "type": "check",
+              "prompt": "Reader RELIABLE, writer BEST_EFFORT :",
+              "options": [
+                "pas d’association.",
+                "association en BEST_EFFORT.",
+                "association en RELIABLE."
+              ],
+              "answer": 0,
+              "explain": "Demandé ≤ offert."
+            },
+            {
+              "type": "check",
+              "prompt": "Ce qui décide du rejeu aux lecteurs arrivés en retard :",
+              "options": [
+                "la durabilité.",
+                "la fiabilité.",
+                "la deadline."
+              ],
+              "answer": 0,
+              "explain": "TRANSIENT_LOCAL ou plus."
             }
           ],
           "quiz": [
@@ -422,6 +640,12 @@
             "c-qos-keepall",
             "c-qos-transient",
             "c-qos-debug"
+          ],
+          "keypoints": [
+            "RELIABLE : retransmissions ; BEST_EFFORT : pas de garantie, pour l’état très fréquent.",
+            "VOLATILE : rien d’antérieur ; TRANSIENT_LOCAL : le writer rejoue son historique.",
+            "KEEP_LAST n par instance ; KEEP_ALL avec limites (backpressure).",
+            "Règle RxO : demandé ≤ offert ; vérifier matched en cas de silence."
           ]
         },
         {
@@ -456,6 +680,28 @@
               ],
               "answer": 0,
               "explain": "DEADLINE détecte l’absence de mise à jour ; LIFESPAN expire les données."
+            },
+            {
+              "type": "check",
+              "prompt": "Détecter un writer planté qui publie rarement :",
+              "options": [
+                "LIVELINESS avec une lease duration.",
+                "DEADLINE.",
+                "LIFESPAN."
+              ],
+              "answer": 0,
+              "explain": "Battements de cœur du middleware."
+            },
+            {
+              "type": "check",
+              "prompt": "Retirer des données trop vieilles des caches :",
+              "options": [
+                "LIFESPAN.",
+                "HISTORY.",
+                "OWNERSHIP."
+              ],
+              "answer": 0,
+              "explain": "Validité temporelle des échantillons."
             }
           ],
           "quiz": [
@@ -464,6 +710,12 @@
             "c-q2-liveliness",
             "c-q2-choose",
             "c-q2-limits"
+          ],
+          "keypoints": [
+            "DEADLINE : période max entre deux mises à jour (offert ≤ demandé).",
+            "LIFESPAN : durée de validité d’un échantillon.",
+            "LIVELINESS : détection d’un writer perdu.",
+            "RESOURCE_LIMITS : bornes mémoire ; partir du besoin métier pour choisir."
           ]
         }
       ]
@@ -510,6 +762,28 @@
               ],
               "answer": 0,
               "explain": "TCP est fiable et ordonné, mais ne connaît pas la notion de message."
+            },
+            {
+              "type": "check",
+              "prompt": "UDP préserve…",
+              "options": [
+                "les frontières des messages.",
+                "l’ordre des messages.",
+                "la fiabilité des messages."
+              ],
+              "answer": 0,
+              "explain": "Un datagramme = un message."
+            },
+            {
+              "type": "check",
+              "prompt": "Une perte TCP sur le paquet 3 retarde…",
+              "options": [
+                "tous les paquets suivants.",
+                "seulement le paquet 3.",
+                "aucun paquet."
+              ],
+              "answer": 0,
+              "explain": "Blocage en tête de file."
             }
           ],
           "quiz": [
@@ -518,6 +792,12 @@
             "c-net-multicast",
             "c-net-port",
             "c-net-choose"
+          ],
+          "keypoints": [
+            "TCP : flux ordonné et fiable, blocage en tête de file, framing applicatif nécessaire.",
+            "UDP : datagrammes, frontières préservées, ni ordre ni fiabilité, multicast possible.",
+            "IP désigne la machine, le port le service.",
+            "Données d’état fréquentes : fraîcheur avant exhaustivité."
           ]
         },
         {
@@ -558,6 +838,28 @@
               ],
               "answer": 0,
               "explain": "0x0100 = 256. En little-endian, ce serait 1."
+            },
+            {
+              "type": "check",
+              "prompt": "Désactiver le bit 2 :",
+              "options": [
+                "flags &= ~(1u << 2)",
+                "flags ^= (1u << 2)",
+                "flags |= (1u << 2)"
+              ],
+              "answer": 0,
+              "explain": "XOR bascule, OR active."
+            },
+            {
+              "type": "check",
+              "prompt": "Débordement d’un unsigned :",
+              "options": [
+                "reboucle modulo 2^n (défini).",
+                "comportement indéfini.",
+                "sature à la valeur max."
+              ],
+              "answer": 0,
+              "explain": "En signé : indéfini."
             }
           ],
           "quiz": [
@@ -566,6 +868,12 @@
             "c-bin-mask",
             "c-bin-padding",
             "c-bin-memcpy"
+          ],
+          "keypoints": [
+            "Masques : & isole, | active, ^ bascule, ~ inverse, << >> décalent.",
+            "Non signé : modulo 2^n ; signé : débordement indéfini.",
+            "Big-endian = ordre réseau (DIS) ; x86 = little-endian ; htons / ntohl.",
+            "Sérialiser champ par champ, jamais une struct brute (padding, endianness)."
           ]
         }
       ]
@@ -616,6 +924,28 @@
               ],
               "answer": 0,
               "explain": "Il faut un intermédiaire qui parle RTPS d’un côté et un protocole web de l’autre."
+            },
+            {
+              "type": "check",
+              "prompt": "Depuis une page HTTPS, une WebSocket doit être…",
+              "options": [
+                "wss:// (chiffrée).",
+                "ws://.",
+                "http://."
+              ],
+              "answer": 0,
+              "explain": "Contenu mixte interdit."
+            },
+            {
+              "type": "check",
+              "prompt": "Qui autorise un appel CORS ?",
+              "options": [
+                "Le serveur appelé, par ses en-têtes.",
+                "La page, par un en-tête Origin.",
+                "Le pare-feu."
+              ],
+              "answer": 0,
+              "explain": "Le navigateur applique."
             }
           ],
           "quiz": [
@@ -625,6 +955,12 @@
             "c-web-mixed",
             "c-web-grpcweb",
             "c-web-mqtt"
+          ],
+          "keypoints": [
+            "Pas de socket brut dans le navigateur : HTTP(S), WebSocket, SSE, WebTransport.",
+            "REST + polling : état ponctuel ; WebSocket : bidirectionnel ; SSE : serveur → client.",
+            "MQTT : broker ; gRPC-Web : proxy, pas de streaming client.",
+            "Sécurité : same-origin, CORS côté serveur, wss:// depuis HTTPS."
           ]
         },
         {
@@ -665,6 +1001,28 @@
               ],
               "answer": 0,
               "explain": "Synchrone (A, D), puis microtâche (C), puis tâche (B)."
+            },
+            {
+              "type": "check",
+              "prompt": "Une fonction async renvoie…",
+              "options": [
+                "toujours une Promise.",
+                "sa valeur directement.",
+                "undefined."
+              ],
+              "answer": 0,
+              "explain": "Même avec return 42."
+            },
+            {
+              "type": "check",
+              "prompt": "Les microtâches s’exécutent…",
+              "options": [
+                "toutes, avant la tâche suivante.",
+                "une par tour de boucle.",
+                "avant le code synchrone."
+              ],
+              "answer": 0,
+              "explain": "Promises avant timers."
             }
           ],
           "quiz": [
@@ -673,6 +1031,12 @@
             "c-js-all",
             "c-js-strict",
             "c-js-json"
+          ],
+          "keypoints": [
+            "Un seul thread ; un calcul long bloque tout (Web Worker sinon).",
+            "Ordre : synchrone, puis toutes les microtâches, puis une tâche.",
+            "async renvoie une Promise ; await + try / catch pour les erreurs.",
+            "Valider les données reçues à l’exécution (TypeScript ne le fait pas)."
           ]
         }
       ]
@@ -713,6 +1077,28 @@
               ],
               "answer": 0,
               "explain": "Moins de PDU pour un mouvement prévisible."
+            },
+            {
+              "type": "check",
+              "prompt": "Ce qui identifie une entité DIS :",
+              "options": [
+                "site, application, entité.",
+                "kind, domain, country.",
+                "le marquage."
+              ],
+              "answer": 0,
+              "explain": "L’Entity Type décrit la nature."
+            },
+            {
+              "type": "check",
+              "prompt": "Les champs DIS sont transmis en…",
+              "options": [
+                "big-endian.",
+                "little-endian.",
+                "ordre natif de l’émetteur."
+              ],
+              "answer": 0,
+              "explain": "Ordre réseau."
             }
           ],
           "quiz": [
@@ -721,6 +1107,12 @@
             "c-dis-endian",
             "c-dis-coords",
             "c-dis-heartbeat"
+          ],
+          "keypoints": [
+            "PDU binaires big-endian, UDP broadcast / multicast, pas de serveur.",
+            "Entity State PDU : id, camp, type, position ECEF, vitesse, orientation, apparence.",
+            "Dead reckoning : extrapolation, émission sur seuil ou heartbeat.",
+            "Version 7 = IEEE 1278.1-2012."
           ]
         },
         {
@@ -762,6 +1154,28 @@
               ],
               "answer": 0,
               "explain": "Time management : l’avance du temps est coordonnée par la RTI."
+            },
+            {
+              "type": "check",
+              "prompt": "Les fédérés HLA communiquent…",
+              "options": [
+                "via les services de la RTI.",
+                "directement en UDP.",
+                "par un broker MQTT."
+              ],
+              "answer": 0,
+              "explain": "Pas d’échange direct."
+            },
+            {
+              "type": "check",
+              "prompt": "Un événement ponctuel en HLA est…",
+              "options": [
+                "une interaction.",
+                "un objet.",
+                "un attribut."
+              ],
+              "answer": 0,
+              "explain": "Les objets ont un état persistant."
             }
           ],
           "quiz": [
@@ -770,6 +1184,12 @@
             "c-hla-objint",
             "c-hla-time",
             "c-hla-rpr"
+          ],
+          "keypoints": [
+            "Fédération de fédérés, services de la RTI.",
+            "FOM : modèle commun ; SOM : capacités d’un fédéré (format OMT).",
+            "Objets (attributs, état) et interactions (événements).",
+            "Point fort : gestion du temps logique ; RPR FOM pour DIS ↔ HLA."
           ]
         }
       ]
@@ -817,6 +1237,28 @@
               ],
               "answer": 0,
               "explain": "Un id n’est pas un indice ; le vector impose un parcours O(n)."
+            },
+            {
+              "type": "check",
+              "prompt": "Chercher un id dans un vector non trié de n éléments :",
+              "options": [
+                "O(n)",
+                "O(1)",
+                "O(log n)"
+              ],
+              "answer": 0,
+              "explain": "Un id n’est pas un indice."
+            },
+            {
+              "type": "check",
+              "prompt": "push_back sur un vector :",
+              "options": [
+                "O(1) amorti",
+                "O(n) toujours",
+                "O(log n)"
+              ],
+              "answer": 0,
+              "explain": "Réallocations géométriques."
             }
           ],
           "quiz": [
@@ -825,6 +1267,337 @@
             "c-al-map",
             "c-al-broadcast",
             "c-al-binary"
+          ],
+          "keypoints": [
+            "O(1), O(log n), O(n), O(n log n), O(n²) ; constantes ignorées.",
+            "vector : indice O(1), recherche O(n) ; unordered_map : O(1) moyen ; map : O(log n) trié.",
+            "Coût amorti (push_back), moyen et pire cas.",
+            "Diffusion : m messages × c clients."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arch",
+      "title": "Architecture et qualité",
+      "icon": "🏗️",
+      "units": [
+        {
+          "id": "arch-patterns",
+          "title": "Patterns utiles pour une passerelle",
+          "summary": "Adapter, Facade, Observer, Strategy, Producer / Consumer.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Pourquoi des patterns",
+              "body": [
+                "Un pattern est une solution connue à un problème récurrent, avec un NOM partagé par les ingénieurs. Le connaître permet de reconnaître une structure dans un code existant et d’en discuter vite. Le but n’est pas d’en mettre partout.",
+                "Dans une passerelle DDS → Web, cinq reviennent sans cesse : Adapter, Facade, Observer, Strategy et Producer / Consumer."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Adapter et Facade",
+              "body": [
+                "ADAPTER : traduire une interface en une autre. Le convertisseur « échantillon DDS → message JSON » est un adaptateur : le reste du code ne voit ni les types générés ni le JSON.",
+                "FACADE : offrir une interface simple devant un sous-système compliqué. La bibliothèque C++ maison du sujet de stage est une façade devant DDS ; la bibliothèque JavaScript à écrire sera une façade devant WebSocket."
+              ],
+              "code": "class GatewayFacade {             // ce que voit l'application\npublic:\n  void start();                    // crée participant, readers, serveur web…\n  void stop();\n  Subscription subscribe(const std::string& topic, Callback cb);\n};"
+            },
+            {
+              "type": "text",
+              "title": "Observer et Strategy",
+              "body": [
+                "OBSERVER : des abonnés s’inscrivent et sont prévenus d’un événement (onAdded, onUpdated, onRemoved). C’est le cœur d’un pub / sub. Points d’attention : désabonnement, thread qui appelle, durée de vie des abonnés.",
+                "STRATEGY : rendre un comportement interchangeable derrière une interface. Exemple : la politique d’une file pleine (rejeter, écraser le plus ancien, garder le dernier par clé) injectée dans la file.",
+                "PRODUCER / CONSUMER : découpler celui qui reçoit de celui qui traite par une file, avec une politique de saturation."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "gatewayArch",
+              "title": "Explore une architecture de passerelle",
+              "intro": "Touche chaque composant pour voir son rôle, son thread et ses dépendances. Puis compare avec la version naïve."
+            },
+            {
+              "type": "check",
+              "prompt": "La bibliothèque JavaScript cache WebSocket, le format des messages et la reconnexion derrière connect(), subscribe() et sendCommand(). Quel pattern ?",
+              "options": [
+                "Facade : une interface simple devant un sous-système complexe.",
+                "Adapter : elle convertit des objets d’un format vers un autre.",
+                "Strategy : elle choisit un algorithme interchangeable à l’exécution."
+              ],
+              "answer": 0,
+              "explain": "C’est avant tout une façade (elle contiendra aussi des adaptateurs internes)."
+            },
+            {
+              "type": "check",
+              "prompt": "Le convertisseur DDS → JSON est surtout…",
+              "options": [
+                "un Adapter.",
+                "un Singleton.",
+                "un Observer."
+              ],
+              "answer": 0,
+              "explain": "Il traduit un format."
+            },
+            {
+              "type": "check",
+              "prompt": "Choisir par topic la politique d’une file pleine :",
+              "options": [
+                "Strategy.",
+                "Facade.",
+                "Adapter."
+              ],
+              "answer": 0,
+              "explain": "Comportement interchangeable."
+            }
+          ],
+          "quiz": [
+            "c-ar-adapter",
+            "c-ar-observer-unsub",
+            "c-ar-strategy",
+            "c-ar-facade",
+            "c-ar-naive"
+          ],
+          "keypoints": [
+            "Adapter : traduire un format ou une interface.",
+            "Facade : API simple devant un sous-système (bibliothèque haut niveau).",
+            "Observer : abonnés notifiés ; attention au désabonnement et au thread.",
+            "Strategy : comportement interchangeable ; Producer / Consumer : découpler par une file."
+          ]
+        },
+        {
+          "id": "arch-solid",
+          "title": "Couplage, cohésion, SOLID",
+          "summary": "Un code qu’on peut tester et faire évoluer.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Couplage et cohésion",
+              "body": [
+                "COUPLAGE : à quel point un module dépend des détails d’un autre. Fort couplage : changer DDS oblige à modifier tout le code. COHÉSION : à quel point un module a une seule raison d’exister. On vise un couplage faible et une cohésion forte.",
+                "Outil principal : dépendre d’une INTERFACE plutôt que d’une implémentation, et recevoir ses dépendances de l’extérieur (injection de dépendances, souvent par le constructeur)."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "SOLID en une ligne chacun",
+              "body": [
+                "S — Responsabilité unique : une classe, une raison de changer. O — Ouvert / fermé : étendre sans modifier (nouvelle stratégie, nouveau topic). L — Substitution de Liskov : une classe dérivée doit pouvoir remplacer sa base sans surprise.",
+                "I — Ségrégation des interfaces : plusieurs petites interfaces plutôt qu’une énorme. D — Inversion des dépendances : le cœur dépend d’abstractions ; les détails (DDS, WebSocket) les implémentent."
+              ],
+              "code": "struct IEntitySource {            // abstraction dont dépend le cœur\n  virtual ~IEntitySource() = default;\n  virtual void onUpdate(std::function<void(const Entity&)> cb) = 0;\n};\nclass DdsEntitySource : public IEntitySource { /* détail : Fast DDS */ };\nclass FakeEntitySource : public IEntitySource { /* pour les tests */ };"
+            },
+            {
+              "type": "text",
+              "title": "Le test révèle la conception",
+              "body": [
+                "Si une classe est impossible à tester sans lancer DDS, un réseau et un navigateur, elle est trop couplée. Avec une interface IEntitySource, on teste la logique de diffusion avec une source factice, en quelques millisecondes.",
+                "Le destructeur d’une interface doit être virtual : détruire un objet dérivé via un pointeur vers la base sans destructeur virtuel est un comportement indéfini."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Pourquoi le destructeur d’une interface doit-il être virtual ?",
+              "options": [
+                "Pour que delete via un pointeur de base appelle aussi le destructeur de la classe dérivée.",
+                "Pour empêcher qu’on crée directement des objets du type interface.",
+                "Pour que l’objet soit détruit automatiquement à la fin de la portée."
+              ],
+              "answer": 0,
+              "explain": "Sans virtual, seul le destructeur de la base est appelé (comportement indéfini)."
+            },
+            {
+              "type": "check",
+              "prompt": "Rendre une classe testable sans DDS :",
+              "options": [
+                "dépendre d’une interface injectée.",
+                "rendre ses membres publics.",
+                "la déclarer static."
+              ],
+              "answer": 0,
+              "explain": "Injection par le constructeur."
+            },
+            {
+              "type": "check",
+              "prompt": "Une interface C++ a besoin…",
+              "options": [
+                "d’un destructeur virtual.",
+                "d’un constructeur public.",
+                "d’un membre de données."
+              ],
+              "answer": 0,
+              "explain": "Destruction via la base."
+            }
+          ],
+          "quiz": [
+            "c-so-di",
+            "c-so-srp",
+            "c-so-virtual-dtor",
+            "c-so-dip",
+            "c-so-ocp"
+          ],
+          "keypoints": [
+            "Couplage faible, cohésion forte.",
+            "SOLID : responsabilité unique, ouvert / fermé, Liskov, ségrégation, inversion.",
+            "Dépendre d’abstractions, injecter les dépendances.",
+            "Interface : destructeur virtual ; tester avec des fakes."
+          ]
+        },
+        {
+          "id": "qual-tests",
+          "title": "Tests et revue de code",
+          "summary": "Concevoir des tests qui peuvent échouer, et relire utilement.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Les niveaux de test",
+              "body": [
+                "UNITAIRE : une fonction ou une classe isolée, rapide (ex. le convertisseur DDS → JSON). INTÉGRATION : plusieurs composants réels ensemble (ex. un writer et un reader DDS dans le même processus). BOUT EN BOUT : tout le système, du simulateur au navigateur.",
+                "Plus on monte, plus c’est réaliste, mais lent et fragile. On a beaucoup de tests unitaires, moins d’intégration, peu de bout en bout."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Choisir ses cas",
+              "body": [
+                "Pour chaque fonction : un cas NOMINAL, les cas LIMITES (vide, un seul élément, valeur maximale, zéro, frontière d’un intervalle), les entrées INVALIDES (JSON mal formé, code inconnu, NaN), et les ERREURS attendues.",
+                "Un test doit pouvoir ÉCHOUER : demande-toi quel bug il attraperait. Tester un objet contre lui-même, ou ne vérifier qu’un champ sur cinq, ne prouve rien.",
+                "Concurrence : un test de charge (beaucoup de threads, beaucoup d’itérations) plus un sanitizer (TSan) révèle des data races qu’un test simple ne voit pas."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "La revue de code",
+              "body": [
+                "Relire, c’est chercher : bugs et cas oubliés, durée de vie et threads, lisibilité, tests manquants, cohérence avec l’architecture. Un bon commentaire est précis, explique le POURQUOI, et propose : « Ligne 42 : ce callback capture this ; si la session est détruite avant le reader, c’est une référence pendante. Proposition : weak_ptr. »",
+                "On commente le code, pas la personne. On distingue le bloquant (bug) du facultatif (style)."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Un test vérifie que convertir(e) puis reconvertir donne un objet égal… mais compare l’objet à lui-même. Que vaut ce test ?",
+              "options": [
+                "Rien : il ne peut jamais échouer, il ne détecte aucun bug.",
+                "Il vérifie l’égalité, ce qui suffit pour un aller-retour.",
+                "Il vérifie au moins que la conversion ne plante pas, c’est l’essentiel."
+              ],
+              "answer": 0,
+              "explain": "Il faut comparer le résultat à une valeur ATTENDUE, indépendante du code testé."
+            },
+            {
+              "type": "check",
+              "prompt": "Un bon test…",
+              "options": [
+                "peut échouer si le code est faux.",
+                "passe toujours.",
+                "teste plusieurs fonctions à la fois."
+              ],
+              "answer": 0,
+              "explain": "Sinon il ne prouve rien."
+            },
+            {
+              "type": "check",
+              "prompt": "Test qui échoue une fois sur vingt en DDS :",
+              "options": [
+                "attendre une condition, pas un délai fixe.",
+                "relancer jusqu’au succès.",
+                "passer en BEST_EFFORT."
+              ],
+              "answer": 0,
+              "explain": "Découverte asynchrone."
+            }
+          ],
+          "quiz": [
+            "c-te-limits",
+            "c-te-level",
+            "c-te-fake",
+            "c-te-review",
+            "c-te-flaky"
+          ],
+          "keypoints": [
+            "Unitaire (rapide, isolé), intégration (composants réels), bout en bout (tout le système).",
+            "Cas nominal, limites, invalides, erreurs ; chaque test doit pouvoir échouer.",
+            "Fakes pour isoler ; sanitizers et charge pour la concurrence.",
+            "Revue : précise, justifiée, actionnable ; bloquant ou facultatif."
+          ]
+        },
+        {
+          "id": "qual-perf",
+          "title": "Mesurer les performances",
+          "summary": "Latence, débit, percentiles, goulots d’étranglement.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Latence et débit",
+              "body": [
+                "LATENCE : temps pour qu’UN message aille de A à B. DÉBIT : nombre de messages (ou d’octets) traités par seconde. Les deux ne vont pas toujours ensemble : regrouper les messages augmente le débit mais aussi la latence.",
+                "Jitter : la variation de la latence. Pour un affichage temps réel, un jitter élevé se voit autant qu’une latence élevée."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Percentiles",
+              "body": [
+                "La moyenne cache les pires cas. p50 (médiane) : la moitié des messages sont plus rapides. p95 / p99 : 95 % / 99 % sont plus rapides — ce sont eux que ressentent les utilisateurs lors des pics.",
+                "Exemple : moyenne 5 ms, p99 400 ms → un message sur cent met près d’une demi-seconde : il y a un blocage quelque part (file, GC, verrou, réseau)."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Trouver le goulot",
+              "body": [
+                "Mesurer avant d’optimiser. Mesurer à chaque étape (réception DDS, conversion, file, envoi) avec des horodatages, et regarder la taille des files : celle qui grossit désigne l’étape trop lente.",
+                "Toujours noter les conditions : machine, fréquence, taille des messages, nombre de clients, version. Distinguer ce qui est mesuré de ce qui est supposé."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Moyenne 4 ms, p99 350 ms. Que conclure ?",
+              "options": [
+                "Le système est rapide en général mais a des blocages ponctuels à chercher.",
+                "Le système est lent : 350 ms est la latence normale.",
+                "La mesure est fausse : p99 ne peut pas dépasser dix fois la moyenne."
+              ],
+              "answer": 0,
+              "explain": "Les pics viennent souvent d’une file, d’un verrou ou d’un client lent."
+            },
+            {
+              "type": "check",
+              "prompt": "p99 = 200 ms signifie…",
+              "options": [
+                "99 % des mesures ≤ 200 ms.",
+                "moyenne de 200 ms.",
+                "200 ms pour 99 messages."
+              ],
+              "answer": 0,
+              "explain": "Percentile."
+            },
+            {
+              "type": "check",
+              "prompt": "La file d’un client grossit sans cesse :",
+              "options": [
+                "ce client est le goulot.",
+                "la file est trop petite.",
+                "DDS est trop lent."
+              ],
+              "answer": 0,
+              "explain": "Il consomme moins vite que la production."
+            }
+          ],
+          "quiz": [
+            "c-pf-p99",
+            "c-pf-batch",
+            "c-pf-queue",
+            "c-pf-measure",
+            "c-pf-report"
+          ],
+          "keypoints": [
+            "Latence (un message), débit (par seconde), jitter (variation).",
+            "Percentiles p50 / p95 / p99 : la moyenne cache les pics.",
+            "Mesurer à chaque étape ; la file qui grossit désigne le goulot.",
+            "steady_clock pour les durées ; noter les conditions, répéter."
           ]
         }
       ]

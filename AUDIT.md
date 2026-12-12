@@ -56,3 +56,16 @@ Arbre de compétences avec prérequis, glossaire, fiches de synthèse, variantes
 - Les schémas sont des modèles pédagogiques simplifiés (indiqué dans chacun).
 - Les réponses libres et la maîtrise restent auto-évaluées ; seule la validation à distance et sans aide établit une maîtrise.
 - Rendu testé en émulation (Chromium, iPhone 13 / Pixel 7) ; pas sur appareil réel. Les icônes emoji ne s'affichent pas dans le navigateur de test (police absente) ; elles devraient s'afficher sur téléphone.
+
+
+## Mise à jour du 12/12 (soir) — les 5 points de l'audit traités
+
+| Point | Fait |
+|---|---|
+| 1. Navigation mobile | Barre d'onglets en bas (Apprendre, Quiz, Code, Carnet, Plus) ; page « Plus » avec les autres outils, le mode clair et la sauvegarde ; en-tête « ordinateur » masqué sur téléphone |
+| 2. Code lisible | Retour à la ligne (activé par défaut sur téléphone) et taille de police réglable, mémorisés ; énoncés du quiz masqués avant le lancement |
+| 3. Architecture et qualité | Nouvelle catégorie : patterns (Adapter, Facade, Observer, Strategy, producteur / consommateur), SOLID et injection de dépendances, tests et revue de code, mesures de performance ; schéma interactif d'architecture de passerelle (découplée contre naïve) |
+| 4. Code partout | Plus aucune notion sans code : 14 à décrypter, 17 à déboguer (dont lecture d'un ESPDU DIS, cycle de vie d'un fédéré HLA, framing TCP, revue de code SOLID, tests inutiles) ; 3 questions de vérification par leçon |
+| 5. Glossaire et fiches | 103 termes (définition, précision, confusion fréquente, termes liés, lien vers la leçon, recherche) ; fiches de synthèse par catégorie (points clés, questions, vocabulaire), réponses masquables, export Markdown |
+
+Totaux : 8 catégories, 20 notions, 121 cartes, 9 schémas, 136 questions, 31 codes, 103 termes.

@@ -584,6 +584,488 @@ int main() {
  ["Après le déplacement, combien d’objets pointent vers le même FILE* ?", "Que se passe-t-il quand le vector détruit les anciens éléments après réallocation ?"],
  "Déplacement : f_(o.f_) { o.f_ = nullptr; } ; destructeur : if (f_) std::fclose(f_); ; constructeur : lancer une exception si fopen échoue ; supprimer la copie (= delete) et écrire l’affectation par déplacement (règle de 5). Ou envelopper le FILE* dans un unique_ptr avec suppresseur.")
 
+
+# ------------------------------------------------------------------ AJOUTS (12/12)
+decode("dec-dds-setup", "dds-basics", "Le minimum pour publier", "cpp",
+ "De la fabrique au premier write : toutes les entités DDS dans l’ordre.",
+ r"""
+int main() {
+    auto* factory = DomainParticipantFactory::get_instance();
+    DomainParticipant* participant =
+        factory->create_participant(42, PARTICIPANT_QOS_DEFAULT);
+
+    TypeSupport type(new PositionPubSubType());
+    type.register_type(participant);
+
+    Topic* topic = participant->create_topic(
+        "Vehicles.Position", type.get_type_name(), TOPIC_QOS_DEFAULT);
+
+    Publisher* publisher = participant->create_publisher(PUBLISHER_QOS_DEFAULT);
+    DataWriter* writer = publisher->create_datawriter(topic, DATAWRITER_QOS_DEFAULT);
+
+    Position p;
+    p.vehicle_id(7);
+    p.x(12.5);
+    writer->write(&p);
+
+    participant->delete_contained_entities();
+    factory->delete_participant(participant);
+}
+""", [
+ A("auto* factory = DomainParticipantFactory::get_instance();", "La fabrique", "Point d’entrée unique (singleton) qui crée et détruit les participants."),
+ A("factory->create_participant(42", "Le participant", "Rejoint le domaine 42. Il annonce sa présence (découverte) et sera le parent de toutes les autres entités.", span=1),
+ A("TypeSupport type(new PositionPubSubType());", "Le type", "PositionPubSubType est généré depuis l’IDL : il sait sérialiser une Position en CDR. Il faut l’enregistrer dans le participant.", span=2),
+ A("Topic* topic = participant->create_topic(", "Le topic", "Nom + nom de type. Un lecteur doit utiliser exactement le même nom de topic et un type compatible.", span=2),
+ A("Publisher* publisher", "Publisher", "Regroupe les writers (QoS de groupe, partitions)."),
+ A("DataWriter* writer", "DataWriter", "L’objet qui écrit. QoS par défaut ici : à choisir selon le besoin en vrai."),
+ A("Position p;", "Remplir un échantillon", "La classe générée a des accesseurs : p.x(12.5) écrit, p.x() lit. vehicle_id est la clé.", span=3),
+ A("writer->write(&p);", "Publier", "Attention : juste après la création, aucun lecteur n’est peut-être encore découvert."),
+ A("participant->delete_contained_entities();", "Nettoyer", "Supprime topics, publishers, writers… puis le participant. Une façade RAII évite d’oublier ces lignes.", span=2),
+], DDS_NOTE)
+
+debug("dbg-dds-names", "dds-basics", "Ils sont sur le même réseau, mais rien ne passe", "cpp",
+ "Le simulateur publie, la passerelle s’abonne. Aucune donnée n’arrive, aucune erreur. Trouve les incohérences entre les deux programmes.",
+ r"""
+// ---- simulateur.cpp ----
+DomainParticipant* p = factory->create_participant(0, PARTICIPANT_QOS_DEFAULT);
+TypeSupport t(new PositionPubSubType());
+t.register_type(p);
+Topic* topic = p->create_topic("Vehicles.Position", t.get_type_name(), TOPIC_QOS_DEFAULT);
+DataWriter* w = p->create_publisher(PUBLISHER_QOS_DEFAULT)
+                  ->create_datawriter(topic, DATAWRITER_QOS_DEFAULT);
+
+// ---- passerelle.cpp ----
+DomainParticipant* q = factory->create_participant(42, PARTICIPANT_QOS_DEFAULT);
+TypeSupport u(new PositionPubSubType());
+u.register_type(q);
+Topic* tp = q->create_topic("Vehicle.Position", u.get_type_name(), TOPIC_QOS_DEFAULT);
+DataReader* r = q->create_subscriber(SUBSCRIBER_QOS_DEFAULT)
+                  ->create_datareader(tp, DATAREADER_QOS_DEFAULT, &listener);
+""", [B("create_participant(42", "Le simulateur est sur le domaine 0, la passerelle sur le domaine 42 : ils ne se découvrent jamais."),
+      B("Topic* tp = q->create_topic(\"Vehicle.Position\"", "« Vehicle.Position » au lieu de « Vehicles.Position » : deux topics différents. Même sur le bon domaine, pas d’association.")],
+ ["Pour s’associer, quatre choses doivent concorder : lesquelles ?", "Compare les deux appels create_participant, puis les deux create_topic, caractère par caractère."],
+ "Mettre les deux sur le même domaine et partager les noms de topics dans un en-tête commun (constantes), comme Topics.hpp. Diagnostic : vérifier le compteur matched des deux côtés.", DDS_NOTE)
+
+decode("dec-qos-time", "dds-qos2", "Surveiller la fraîcheur et la vie des writers", "cpp",
+ "Un lecteur qui veut savoir quand une entité ne se met plus à jour et quand un writer disparaît.",
+ r"""
+DataReaderQos rq = DATAREADER_QOS_DEFAULT;
+rq.reliability().kind = BEST_EFFORT_RELIABILITY_QOS;
+rq.deadline().period = Duration_t(2, 0);             // 2 s
+rq.liveliness().kind = AUTOMATIC_LIVELINESS_QOS;
+rq.liveliness().lease_duration = Duration_t(5, 0);   // 5 s
+
+struct Watch : public DataReaderListener {
+    void on_requested_deadline_missed(DataReader*,
+            const RequestedDeadlineMissedStatus& st) override {
+        marquerPerimee(st.last_instance_handle);
+    }
+    void on_liveliness_changed(DataReader*,
+            const LivelinessChangedStatus& st) override {
+        if (st.alive_count == 0) signalerSourcePerdue();
+    }
+    void on_requested_incompatible_qos(DataReader*,
+            const RequestedIncompatibleQosStatus& st) override {
+        journal("QoS incompatible, politique " + std::to_string(st.last_policy_id));
+    }
+};
+""", [
+ A("rq.deadline().period = Duration_t(2, 0);", "DEADLINE demandée", "Le lecteur attend une mise à jour de CHAQUE instance au moins toutes les 2 s. Le writer doit offrir une période ≤ 2 s."),
+ A("AUTOMATIC_LIVELINESS_QOS", "LIVELINESS automatique", "Le middleware du writer envoie lui-même des signes de vie."),
+ A("lease_duration = Duration_t(5, 0)", "Délai de vie", "Sans signe de vie pendant 5 s, le writer est déclaré perdu."),
+ A("void on_requested_deadline_missed", "Deadline manquée", "Appelé quand une instance n’a pas été mise à jour à temps : on peut griser l’entité dans l’IHM (donnée périmée).", span=3),
+ A("void on_liveliness_changed", "Changement de vivacité", "alive_count = nombre de writers vivants. À 0 : la source a disparu.", span=3),
+ A("void on_requested_incompatible_qos", "QoS incompatible", "Le diagnostic le plus utile : appelé quand un writer est découvert mais que ses QoS ne conviennent pas. Toujours le journaliser.", span=3),
+], DDS_NOTE)
+
+decode("dec-tcp-frame", "net-tcpudp", "Lire des messages sur un flux TCP", "cpp",
+ "Chaque message est précédé de sa longueur sur 4 octets big-endian. Voici comment le lire correctement avec recv().",
+ r"""
+// Lit exactement n octets ; false si la connexion est fermée ou en erreur.
+bool lireExactement(int fd, uint8_t* buf, std::size_t n) {
+    std::size_t lu = 0;
+    while (lu < n) {
+        ssize_t r = ::recv(fd, buf + lu, n - lu, 0);
+        if (r == 0) return false;                  // le pair a fermé
+        if (r < 0) {
+            if (errno == EINTR) continue;          // interrompu : réessayer
+            return false;                          // vraie erreur
+        }
+        lu += static_cast<std::size_t>(r);
+    }
+    return true;
+}
+
+std::optional<std::vector<uint8_t>> lireMessage(int fd) {
+    uint8_t tete[4];
+    if (!lireExactement(fd, tete, 4)) return std::nullopt;
+    uint32_t len = (uint32_t(tete[0]) << 24) | (uint32_t(tete[1]) << 16)
+                 | (uint32_t(tete[2]) << 8)  |  uint32_t(tete[3]);
+    if (len > 1'000'000) return std::nullopt;      // refuse une taille absurde
+    std::vector<uint8_t> corps(len);
+    if (!lireExactement(fd, corps.data(), len)) return std::nullopt;
+    return corps;
+}
+""", [
+ A("bool lireExactement(int fd", "Pourquoi une boucle", "recv peut rendre MOINS d’octets que demandé : TCP est un flux. On boucle jusqu’à en avoir n."),
+ A("ssize_t r = ::recv(fd, buf + lu, n - lu, 0);", "Lire la suite", "On écrit à la suite de ce qu’on a déjà (buf + lu) et on demande seulement le reste (n - lu)."),
+ A("if (r == 0) return false;", "Fermeture", "0 = le pair a fermé proprement la connexion."),
+ A("if (errno == EINTR) continue;", "Interruption", "Un signal a interrompu l’appel : ce n’est pas une erreur, on réessaie."),
+ A("uint32_t len = (uint32_t(tete[0]) << 24)", "Décoder la longueur", "Big-endian : le premier octet est le poids fort. On assemble octet par octet, sans dépendre de l’endianness de la machine.", span=2),
+ A("if (len > 1'000'000) return std::nullopt;", "Se protéger", "Une longueur venue du réseau n’est pas fiable : sans limite, un message corrompu ferait allouer des Go."),
+ A("std::vector<uint8_t> corps(len);", "Lire le corps", "On sait maintenant exactement combien lire.", span=2),
+])
+
+debug("dbg-tcp-assume", "net-tcpudp", "Le serveur qui mélange les messages", "cpp",
+ "Le serveur reçoit des commandes JSON terminées par '\\n'. En test local tout marche ; en réseau réel, des commandes sont tronquées ou collées.",
+ r"""
+void boucleClient(int fd) {
+    char buf[4096];
+    while (true) {
+        ssize_t r = ::recv(fd, buf, sizeof(buf), 0);
+        if (r <= 0) break;
+        std::string commande(buf, r);
+        traiterCommande(commande);          // une commande JSON complète ?
+    }
+    ::close(fd);
+}
+""", [B("std::string commande(buf, r);", "On suppose qu’un recv = une commande. TCP est un flux : un recv peut contenir une demi-commande, ou deux commandes collées."),
+      B("traiterCommande(commande);          // une commande JSON complète ?", "La commande peut être incomplète ou en contenir plusieurs : le JSON est invalide ou une commande est perdue.")],
+ ["Que garantit TCP sur les limites des messages ?", "Comment savoir où se termine une commande dans le flux ?"],
+ "Accumuler les octets dans un tampon, extraire chaque commande complète jusqu’au '\\n' (en gardant le reste pour la suite), et limiter la taille du tampon. Ou un préfixe de longueur.")
+
+debug("dbg-stack-ref", "cpp-stack-heap", "Les références qui meurent", "cpp",
+ "Deux fonctions renvoient des données qui semblent correctes en test, puis des valeurs aléatoires apparaissent. Trouve les durées de vie cassées.",
+ r"""
+const std::string& nomComplet(const Entite& e) {
+    std::string n = e.prefixe + "-" + std::to_string(e.id);
+    return n;
+}
+
+void enregistrer(std::vector<Entite>& tout, const Entite& nouvelle) {
+    Entite& premiere = tout.front();
+    tout.push_back(nouvelle);
+    premiere.vue = true;
+}
+""", [B("return n;", "On renvoie une référence vers n, variable locale détruite au retour : référence pendante (comportement indéfini). Renvoyer std::string par valeur."),
+      B("Entite& premiere = tout.front();", "Référence vers un élément du vector…"),
+      B("premiere.vue = true;", "… mais push_back peut réallouer le tableau : premiere désigne alors l’ancienne mémoire libérée (use-after-free).")],
+ ["Que devient n à la fin de nomComplet ?", "Que fait push_back quand la capacité est atteinte ? Que deviennent les références vers les anciens éléments ?"],
+ "nomComplet : renvoyer std::string (par valeur, le compilateur évite la copie). enregistrer : modifier tout.front() APRÈS le push_back, ou garder un indice plutôt qu’une référence, ou reserve() avant.")
+
+decode("dec-dis-espdu", "sim-dis", "Décoder l’en-tête d’un Entity State PDU", "cpp",
+ "Lecture des premiers champs d’un ESPDU DIS (IEEE 1278.1) depuis un tampon UDP. Les décalages sont ceux de la norme ; le reste du PDU suit le même principe.",
+ r"""
+uint16_t be16(const uint8_t* p) { return uint16_t(p[0] << 8 | p[1]); }
+
+double beDouble(const uint8_t* p) {
+    uint64_t v = 0;
+    for (int i = 0; i < 8; ++i) v = (v << 8) | p[i];
+    return std::bit_cast<double>(v);
+}
+
+std::optional<EntityState> decoder(const uint8_t* buf, std::size_t n) {
+    if (n < 144) return std::nullopt;               // taille minimale d’un ESPDU
+    if (buf[2] != 1) return std::nullopt;           // type de PDU : 1 = Entity State
+    EntityState e;
+    e.version  = buf[0];
+    e.exercise = buf[1];
+    e.site     = be16(buf + 12);
+    e.app      = be16(buf + 14);
+    e.entity   = be16(buf + 16);
+    e.force    = buf[18];
+    e.kind     = buf[20];
+    e.domain   = buf[21];
+    e.x = beDouble(buf + 48);
+    e.y = beDouble(buf + 56);
+    e.z = beDouble(buf + 64);
+    return e;
+}
+""", [
+ A("uint16_t be16(const uint8_t* p)", "Lire 16 bits big-endian", "Le premier octet est le poids fort : on le décale de 8 bits."),
+ A("double beDouble(const uint8_t* p)", "Lire un double big-endian", "On assemble les 8 octets dans l’ordre réseau dans un entier, puis std::bit_cast (C++20) réinterprète ces bits comme un double IEEE 754, sans comportement indéfini.", span=5),
+ A("if (n < 144) return std::nullopt;", "Taille minimale", "Un ESPDU sans paramètres d’articulation fait 144 octets. Toujours vérifier avant de lire un tampon venu du réseau."),
+ A("if (buf[2] != 1)", "Type de PDU", "Octet 2 de l’en-tête : 1 = Entity State. Les autres types (Fire, Detonation…) ont une autre structure."),
+ A("e.version  = buf[0];", "En-tête commun (12 octets)", "Version du protocole (7 pour IEEE 1278.1-2012), identifiant d’exercice, puis type, famille, horodatage, longueur.", span=2),
+ A("e.site     = be16(buf + 12);", "Entity ID", "Juste après l’en-tête : site, application, entité (3 × 16 bits).", span=3),
+ A("e.force    = buf[18];", "Force ID", "Le camp (1 = ami, 2 = adverse, 3 = neutre)."),
+ A("e.kind     = buf[20];", "Entity Type", "Kind et domain, suivis de country (16 bits), category, subcategory, specific, extra.", span=2),
+ A("e.x = beDouble(buf + 48);", "Position", "Coordonnées géocentriques ECEF, en mètres, trois doubles big-endian.", span=3),
+], "Décalages conformes à l’ESPDU IEEE 1278.1 ; l’exemple ne lit qu’une partie des champs et suppose un PDU sans articulations.")
+
+debug("dbg-dis-read", "sim-dis", "Les entités qui apparaissent au milieu de l’océan", "cpp",
+ "Le décodeur DIS place toutes les entités à des positions absurdes. Trouve les erreurs de lecture.",
+ r"""
+std::optional<Pos> lirePosition(const std::vector<uint8_t>& pdu) {
+    if (pdu.size() < 72) return std::nullopt;
+    Pos p;
+    float x, y, z;
+    std::memcpy(&x, &pdu[48], 4);
+    std::memcpy(&y, &pdu[52], 4);
+    std::memcpy(&z, &pdu[56], 4);
+    p.x = x; p.y = y; p.z = z;
+    return p;
+}
+""", [B("float x, y, z;", "La position d’un ESPDU est en doubles (8 octets chacun), pas en float : la taille et les décalages sont faux."),
+      B("std::memcpy(&x, &pdu[48], 4);", "memcpy copie dans l’ordre natif (little-endian sur x86) alors que DIS est big-endian : les octets sont inversés."),
+      B("std::memcpy(&y, &pdu[52], 4);", "Le y commence à l’octet 56 (48 + 8), pas 52 : conséquence de l’erreur de type.")],
+ ["Quelle est la taille d’une coordonnée dans l’ESPDU ?", "Dans quel ordre sont les octets sur le réseau ? Et en mémoire sur x86 ?"],
+ "Lire trois doubles big-endian aux octets 48, 56 et 64 (assemblage octet par octet + std::bit_cast<double>), après avoir vérifié la taille du PDU.")
+
+decode("dec-hla-federate", "sim-hla", "Le cycle de vie d’un fédéré HLA", "cpp",
+ "Un fédéré qui rejoint une fédération, publie un véhicule, met à jour sa position en avançant le temps logique.",
+ r"""
+rtiAmb->connect(fedAmb, HLA_EVOKED);
+rtiAmb->createFederationExecution(L"Exercice", L"RPR_FOM.xml");
+rtiAmb->joinFederationExecution(L"Simulateur", L"Exercice");
+
+ObjectClassHandle vehicule = rtiAmb->getObjectClassHandle(L"HLAobjectRoot.BaseEntity.PhysicalEntity");
+AttributeHandle position = rtiAmb->getAttributeHandle(vehicule, L"Spatial");
+AttributeHandleSet attrs{position};
+rtiAmb->publishObjectClassAttributes(vehicule, attrs);
+rtiAmb->subscribeObjectClassAttributes(vehicule, attrs);
+
+ObjectInstanceHandle moi = rtiAmb->registerObjectInstance(vehicule);
+
+rtiAmb->enableTimeRegulation(lookahead);
+rtiAmb->enableTimeConstrained();
+
+while (enCours) {
+    AttributeHandleValueMap valeurs{{position, encoderSpatial(etat)}};
+    rtiAmb->updateAttributeValues(moi, valeurs, tag, tempsCourant + lookahead);
+    rtiAmb->timeAdvanceRequest(tempsCourant + pas);
+    while (!avanceAccordee) rtiAmb->evokeMultipleCallbacks(0.1, 1.0);
+}
+
+// Côté FederateAmbassador (callbacks appelés pendant evokeMultipleCallbacks)
+void discoverObjectInstance(ObjectInstanceHandle h, ObjectClassHandle, const std::wstring&) override;
+void reflectAttributeValues(ObjectInstanceHandle h, const AttributeHandleValueMap& v, ...) override;
+void timeAdvanceGrant(const LogicalTime& t) override { avanceAccordee = true; }
+""", [
+ A("rtiAmb->connect(fedAmb, HLA_EVOKED);", "Connexion à la RTI", "Le fédéré parle à la RTI via le RTIambassador ; la RTI le rappelle via le FederateAmbassador. HLA_EVOKED : les callbacks ne sont livrés que quand on les « évoque »."),
+ A("createFederationExecution", "Créer la fédération", "Avec les modules FOM (ici le RPR FOM, qui reprend les notions de DIS). Le premier fédéré la crée, les suivants la rejoignent."),
+ A("joinFederationExecution", "Rejoindre", "Le fédéré devient membre et pourra utiliser les services."),
+ A("getObjectClassHandle", "Handles", "Les classes et attributs du FOM sont désignés par des handles obtenus par leur nom.", span=2),
+ A("publishObjectClassAttributes", "Déclarer", "Gestion des déclarations : je publie cet attribut de cette classe, et je m’abonne à celui des autres.", span=2),
+ A("registerObjectInstance", "Enregistrer une instance", "Mon véhicule devient une instance d’objet visible par les abonnés (ils recevront discoverObjectInstance)."),
+ A("enableTimeRegulation", "Gestion du temps", "Régulateur : mes événements contraignent l’avance des autres (lookahead = délai minimal de mes futurs événements). Contraint : je ne reçois rien dans mon passé logique.", span=2),
+ A("rtiAmb->updateAttributeValues", "Mettre à jour", "Envoie la nouvelle valeur de l’attribut, horodatée en temps logique."),
+ A("rtiAmb->timeAdvanceRequest", "Demander à avancer", "Le fédéré demande à passer au pas suivant ; la RTI l’accordera quand c’est sûr pour toute la fédération."),
+ A("evokeMultipleCallbacks", "Traiter les rappels", "En mode HLA_EVOKED, c’est ici que la RTI appelle les méthodes du FederateAmbassador, dans MON thread."),
+ A("void reflectAttributeValues", "Recevoir les mises à jour", "Équivalent HLA de on_data_available : les nouvelles valeurs des instances auxquelles je suis abonné."),
+ A("void timeAdvanceGrant", "Avance accordée", "La RTI confirme qu’on peut passer au temps demandé."),
+], "Proche de l’API C++ IEEE 1516-2010 (« HLA Evolved », rti1516e), très simplifiée : types, encodage et gestion d’erreurs omis.")
+
+decode("dec-web-sse", "web-browser", "Recevoir en SSE, commander en HTTP", "ts",
+ "Une IHM qui reçoit les mises à jour par Server-Sent Events et envoie ses commandes par des requêtes POST.",
+ r"""
+const flux = new EventSource("https://passerelle.local/flux?topics=positions,alertes");
+
+flux.addEventListener("position", (ev) => {
+  const p = JSON.parse((ev as MessageEvent).data);
+  if (typeof p?.id !== "string") return;
+  afficherPosition(p);
+});
+
+flux.onerror = () => afficherEtat("Connexion perdue, reconnexion automatique…");
+
+async function envoyer(cmd: { type: string; valeur?: number }): Promise<void> {
+  const rep = await fetch("https://passerelle.local/commandes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${jeton}` },
+    body: JSON.stringify(cmd),
+  });
+  if (!rep.ok) throw new Error(`commande refusée (${rep.status})`);
+}
+
+// Côté serveur, pour une page servie par https://ihm.local :
+// Access-Control-Allow-Origin: https://ihm.local
+// Access-Control-Allow-Headers: Content-Type, Authorization
+""", [
+ A("const flux = new EventSource(", "Ouvrir un flux SSE", "Une seule requête HTTP qui reste ouverte ; le serveur envoie des événements texte. Unidirectionnel : serveur → navigateur."),
+ A("flux.addEventListener(\"position\"", "Événements nommés", "Le serveur peut nommer ses événements (event: position) ; on s’abonne par nom."),
+ A("const p = JSON.parse((ev as MessageEvent).data);", "Données texte", "SSE ne transporte que du texte : on parse du JSON."),
+ A("if (typeof p?.id !== \"string\") return;", "Valider", "Toujours vérifier la forme reçue avant de l’utiliser."),
+ A("flux.onerror", "Reconnexion intégrée", "EventSource se reconnecte tout seul (et peut reprendre grâce à l’identifiant du dernier événement)."),
+ A("const rep = await fetch(", "Les commandes à part", "SSE ne remonte rien : les commandes partent par des requêtes HTTP POST séparées."),
+ A("\"Authorization\": `Bearer ${jeton}`", "Authentification", "Une commande doit être authentifiée et autorisée côté serveur."),
+ A("// Access-Control-Allow-Origin", "CORS", "Page et passerelle ont des origines différentes : c’est le SERVEUR qui autorise l’origine et les en-têtes ; le navigateur applique.", span=2),
+])
+
+debug("dbg-web-mixed", "web-browser", "L’IHM qui marche en local mais pas en production", "ts",
+ "En développement (http://localhost) tout fonctionne. Déployée sur https://ihm.exercice.local, la page ne reçoit rien et les commandes échouent. Trouve pourquoi.",
+ r"""
+const ws = new WebSocket("ws://passerelle.exercice.local:8080/flux");
+
+ws.onmessage = (ev) => {
+  const msg = JSON.parse(ev.data) as Mise;
+  carte.deplacer(msg.id, msg.x, msg.y);
+};
+
+async function commander(type: string) {
+  await fetch("https://passerelle.exercice.local:8443/commande", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type }),
+  });
+}
+// La passerelle ne renvoie aucun en-tête Access-Control-*.
+""", [B("const ws = new WebSocket(\"ws://", "Page en HTTPS + WebSocket en ws:// non chiffré : le navigateur bloque (contenu mixte). Il faut wss://."),
+      B("const msg = JSON.parse(ev.data) as Mise;", "as Mise ne valide rien : un message inattendu provoque des erreurs plus loin (et JSON.parse peut lancer)."),
+      B("// La passerelle ne renvoie aucun en-tête Access-Control-*.", "Origine différente (autre domaine / port) : sans Access-Control-Allow-Origin (et pré-vol pour Content-Type: application/json), le navigateur refuse la réponse.")],
+ ["La page est en HTTPS : que dit la règle du contenu mixte ?", "Page et passerelle ont-elles la même origine (schéma, hôte, port) ?", "Qu’est-ce que as vérifie à l’exécution ?"],
+ "wss:// (TLS) pour la WebSocket ; côté passerelle, en-têtes CORS pour l’origine de l’IHM (et réponse aux requêtes OPTIONS) ; valider les messages (try / catch sur JSON.parse, contrôle de forme) avant de les utiliser.")
+
+decode("dec-observer", "arch-patterns", "Un Observer avec désabonnement RAII", "cpp",
+ "Un sujet qui notifie ses abonnés, avec un jeton qui désabonne automatiquement à sa destruction.",
+ r"""
+template <typename Event>
+class Subject {
+public:
+    using Handler = std::function<void(const Event&)>;
+
+    class Subscription {
+    public:
+        Subscription(Subject* s, int id) : s_(s), id_(id) {}
+        ~Subscription() { if (s_) s_->remove(id_); }
+        Subscription(Subscription&& o) noexcept : s_(std::exchange(o.s_, nullptr)), id_(o.id_) {}
+        Subscription(const Subscription&) = delete;
+    private:
+        Subject* s_;
+        int id_;
+    };
+
+    [[nodiscard]] Subscription subscribe(Handler h) {
+        std::lock_guard<std::mutex> lk(m_);
+        handlers_.emplace(next_, std::move(h));
+        return Subscription(this, next_++);
+    }
+
+    void notify(const Event& e) {
+        std::vector<Handler> copie;
+        {
+            std::lock_guard<std::mutex> lk(m_);
+            for (auto& [id, h] : handlers_) copie.push_back(h);
+        }
+        for (auto& h : copie) h(e);
+    }
+
+private:
+    void remove(int id) { std::lock_guard<std::mutex> lk(m_); handlers_.erase(id); }
+    std::mutex m_;
+    std::map<int, Handler> handlers_;
+    int next_ = 0;
+};
+""", [
+ A("using Handler = std::function<void(const Event&)>;", "Le type d’abonné", "N’importe quelle fonction ou lambda qui reçoit l’événement."),
+ A("class Subscription {", "Le jeton", "Représente UN abonnement. Le désabonnement est lié à sa durée de vie (RAII)."),
+ A("~Subscription() { if (s_) s_->remove(id_); }", "Désabonnement automatique", "Quand le jeton est détruit (fin de portée de l’abonné), l’abonnement disparaît : plus de callback vers un objet mort."),
+ A("std::exchange(o.s_, nullptr)", "Déplacement", "Le jeton est déplaçable (on peut le stocker dans l’abonné) ; la source vidée ne désabonne pas en mourant."),
+ A("[[nodiscard]] Subscription subscribe", "[[nodiscard]]", "Le compilateur avertit si on ignore le jeton : il serait détruit tout de suite, ce qui désabonnerait aussitôt."),
+ A("std::vector<Handler> copie;", "Copier sous verrou", "On copie la liste des abonnés sous verrou…", span=5),
+ A("for (auto& h : copie) h(e);", "… et on appelle hors verrou", "Un abonné qui se désabonne ou rappelle le sujet pendant la notification ne provoque pas de deadlock."),
+ A("Subject* s_;", "Limite connue", "Le jeton suppose que le sujet vit plus longtemps que lui. Sinon : weak_ptr vers le sujet."),
+])
+
+debug("dbg-review-solid", "arch-solid", "Revue de code : la classe qui fait tout", "cpp",
+ "Un collègue propose cette classe pour la passerelle. Fais la revue : touche les lignes qui posent un problème de conception ou de durée de vie.",
+ r"""
+class IDiffuseur {
+public:
+    virtual void diffuser(const Etat& e) = 0;
+};
+
+class Passerelle {
+public:
+    Passerelle() : reader_(42, "Vehicles.Position"), serveur_(8080) {
+        reader_.onData([this](const Position& p) {
+            std::string json = "{\"id\":" + std::to_string(p.id()) + "}";
+            for (auto& c : serveur_.clients()) c.envoyerBloquant(json);
+            std::ofstream("passerelle.log", std::ios::app) << json << "\n";
+        });
+    }
+private:
+    DdsReader<Position> reader_;
+    WsServer serveur_;
+};
+""", [B("class IDiffuseur {", "Interface sans destructeur virtuel : détruire une implémentation via IDiffuseur* est un comportement indéfini. Ajouter virtual ~IDiffuseur() = default;"),
+      B("Passerelle() : reader_(42, \"Vehicles.Position\"), serveur_(8080) {", "La classe crée elle-même ses dépendances (DDS, serveur) avec des valeurs en dur : impossible à tester sans réseau. Les injecter (interfaces) et lire la configuration."),
+      B("for (auto& c : serveur_.clients()) c.envoyerBloquant(json);", "Envoi bloquant à tous les clients dans le callback DDS : un client lent bloque le thread DDS. Passer par des files par client."),
+      B("std::ofstream(\"passerelle.log\", std::ios::app) << json << \"\\n\";", "Ouvrir un fichier à chaque message dans le callback : lent, et une responsabilité de plus (journalisation) mélangée à la diffusion."),
+      B("DdsReader<Position> reader_;", "Ordre des membres : reader_ est construit avant serveur_, mais son callback (lancé dans un thread DDS) peut utiliser serveur_ avant sa construction, et serveur_ est détruit avant reader_ alors que le callback peut encore tourner.")],
+ ["Quelles responsabilités cette classe assume-t-elle ?", "Comment testerais-tu la diffusion sans DDS ni réseau ?", "Dans quel thread tourne le callback, et que fait-il de bloquant ?", "Dans quel ordre les membres sont-ils construits et détruits ?"],
+ "Découper (source, convertisseur, diffuseur, sessions, journal), injecter les dépendances par interfaces avec destructeur virtuel, files par client, journal asynchrone, et déclarer le serveur AVANT le reader (détruit après).")
+
+debug("dbg-weak-tests", "qual-tests", "Des tests qui ne prouvent rien", "cpp",
+ "Ces trois tests passent toujours… même avec un convertisseur cassé. Trouve pourquoi chacun est inutile.",
+ r"""
+TEST(Convert, AllerRetour) {
+    Entite e{12, "LAND-12", {1.0, 2.0, 0.0}};
+    Entite r = fromDds(toDds(e));
+    EXPECT_EQ(r.id, r.id);
+}
+
+TEST(Convert, Marquage) {
+    Entite e{3, "AIR-03", {0, 0, 500}};
+    EXPECT_FALSE(toDds(e).marking().empty());
+}
+
+TEST(Dds, Reception) {
+    Writer w(participant, "T", qos);
+    Reader r(participant, "T", qos, [&](auto&) { recu = true; });
+    w.write(echantillon);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    EXPECT_TRUE(true);
+}
+""", [B("EXPECT_EQ(r.id, r.id);", "Compare r à lui-même : toujours vrai. Il faut comparer à la valeur attendue (12), et tous les champs."),
+      B("EXPECT_FALSE(toDds(e).marking().empty());", "Vérifie seulement que le marquage n’est pas vide : « XXXX » passerait. Comparer à \"AIR-03\"."),
+      B("w.write(echantillon);", "Écrit avant d’avoir attendu la découverte : la donnée peut ne jamais arriver."),
+      B("std::this_thread::sleep_for(std::chrono::milliseconds(100));", "Délai fixe : test lent quand ça marche, instable sur une machine chargée. Attendre une condition avec échéance."),
+      B("EXPECT_TRUE(true);", "N’affirme rien : il faudrait vérifier recu (et le contenu reçu).")],
+ ["Pour chaque test : quel bug du code testé le ferait échouer ?", "À quoi compare-t-on le résultat ? Est-ce une valeur indépendante ?"],
+ "Comparer à des valeurs attendues écrites en dur, tous champs ; attendre matched > 0 puis la réception avec une condition (condition_variable ou boucle avec échéance) ; vérifier ce qui a été reçu.")
+
+decode("dec-latency", "qual-perf", "Mesurer une latence et ses percentiles", "cpp",
+ "Instrumenter la passerelle : horodater chaque message à l’arrivée DDS, mesurer au moment de l’envoi, calculer p50 / p95 / p99.",
+ r"""
+using Clock = std::chrono::steady_clock;
+
+struct Mesure { Clock::time_point arrivee; };
+
+std::vector<double> latencesMs;      // une valeur par message envoyé
+latencesMs.reserve(100'000);
+
+void surArriveeDds(Message& m)  { m.mesure.arrivee = Clock::now(); }
+
+void surEnvoi(const Message& m) {
+    auto d = Clock::now() - m.mesure.arrivee;
+    latencesMs.push_back(std::chrono::duration<double, std::milli>(d).count());
+}
+
+double percentile(std::vector<double> v, double p) {
+    if (v.empty()) return 0.0;
+    std::size_t k = static_cast<std::size_t>(p / 100.0 * (v.size() - 1));
+    std::nth_element(v.begin(), v.begin() + k, v.end());
+    return v[k];
+}
+
+void rapport() {
+    std::cout << "n=" << latencesMs.size()
+              << " p50=" << percentile(latencesMs, 50)
+              << " p95=" << percentile(latencesMs, 95)
+              << " p99=" << percentile(latencesMs, 99) << " ms\n";
+}
+""", [
+ A("using Clock = std::chrono::steady_clock;", "Horloge monotone", "steady_clock ne recule jamais (pas d’ajustement NTP) : c’est la bonne horloge pour mesurer des durées dans un même processus."),
+ A("latencesMs.reserve(100'000);", "Éviter de fausser la mesure", "Réserver évite des réallocations pendant la mesure."),
+ A("void surArriveeDds(Message& m)", "Point de départ", "On horodate dès l’arrivée dans le callback DDS."),
+ A("auto d = Clock::now() - m.mesure.arrivee;", "Durée", "Différence de deux time_point = une durée ; on la convertit en millisecondes décimales.", span=2),
+ A("double percentile(std::vector<double> v, double p)", "Copie volontaire", "v est passé par valeur : nth_element réordonne la copie, pas les données d’origine."),
+ A("std::nth_element", "Sélection en O(n)", "Place le k-ième plus petit élément à sa place sans trier tout le tableau (plus rapide qu’un tri complet en O(n log n))."),
+ A("void rapport()", "Rapporter", "Toujours donner n (le nombre de mesures) avec les percentiles, et les conditions de l’essai."),
+])
+
+
 def build():
     for it in ITEMS:
         lines = it["code"].split("\n")

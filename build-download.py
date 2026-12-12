@@ -14,7 +14,8 @@ app = app[:start] + 'exercises=mergeExercises(validatePack(' + content + ').exer
 # Parcours et code intégrés : la tranche remplacée ci-dessus contenait aussi leurs déclarations et leurs fetch.
 courses_data = json.dumps(json.loads((source / 'courses.json').read_text()), ensure_ascii=False)
 code_data = json.dumps(json.loads((source / 'code.json').read_text()), ensure_ascii=False)
-app = app.replace('exercises=mergeExercises(validatePack(', 'let courses=' + courses_data + ', codeBank=' + code_data + ';\nexercises=mergeExercises(validatePack(', 1)
+glossary_data = json.dumps(json.loads((source / 'glossary.json').read_text()), ensure_ascii=False)
+app = app.replace('exercises=mergeExercises(validatePack(', 'let courses=' + courses_data + ', codeBank=' + code_data + ', glossary=' + glossary_data + ';\nexercises=mergeExercises(validatePack(', 1)
 app = app.replace("import {WIDGETS} from './widgets.js';\n", '')
 # Local file contexts may not expose randomUUID, even when getRandomValues is available.
 app = app.replace('crypto.randomUUID()', 'newAttemptId()')
