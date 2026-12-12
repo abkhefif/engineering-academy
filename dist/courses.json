@@ -1,0 +1,833 @@
+{
+  "schemaVersion": 1,
+  "courses": [
+    {
+      "id": "cpp",
+      "title": "C++ : mémoire et objets",
+      "icon": "🧠",
+      "units": [
+        {
+          "id": "cpp-stack-heap",
+          "title": "Pile et tas",
+          "summary": "Où vivent les objets, combien de temps, et ce qui casse.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Deux zones, deux règles",
+              "body": [
+                "La PILE (stack) contient les variables locales et les paramètres. Chaque appel de fonction empile un cadre (frame) ; le retour le dépile. La libération est automatique, instantanée, dans l’ordre inverse de création.",
+                "Le TAS (heap) contient ce qui est alloué dynamiquement (new, malloc, et en coulisse std::vector, std::string…). Sa durée de vie n’est pas liée à une portée : quelqu’un doit le libérer.",
+                "La pile est petite (souvent quelques Mo par thread, par exemple 8 Mo par défaut sous Linux et 1 Mo sous Windows) : un tableau local énorme ou une récursion trop profonde provoque un débordement de pile."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "stackHeap",
+              "title": "Avance pas à pas",
+              "intro": "Choisis un scénario et regarde les cadres de pile et les blocs du tas apparaître et disparaître."
+            },
+            {
+              "type": "text",
+              "title": "Un objet peut être à cheval",
+              "body": [
+                "std::vector<int> v(1000); dans une fonction : l’objet v (trois pointeurs) est sur la pile, ses 1000 entiers sont sur le tas. Quand v est détruit (fin de portée), son destructeur libère le bloc du tas : c’est le RAII.",
+                "Les quatre erreurs classiques : fuite (tas jamais libéré), double libération, utilisation après libération (use-after-free), pointeur ou référence vers une locale détruite (pendant)."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Une fonction renvoie l’adresse d’une variable locale. Que vaut ce pointeur après le retour ?",
+              "options": [
+                "Il pointe vers un cadre de pile détruit : l’utiliser est un comportement indéfini.",
+                "Il reste valide jusqu’à la fin du programme, car la pile n’est jamais effacée.",
+                "Il devient automatiquement nullptr à la sortie de la fonction."
+              ],
+              "answer": 0,
+              "explain": "Le cadre est dépilé au retour. La mémoire peut être réutilisée par l’appel suivant : lire ou écrire par ce pointeur est indéfini."
+            }
+          ],
+          "quiz": [
+            "c-sh-where",
+            "c-sh-overflow",
+            "c-sh-leak",
+            "c-sh-uaf",
+            "c-sh-speed"
+          ]
+        },
+        {
+          "id": "cpp-smart",
+          "title": "RAII et pointeurs intelligents",
+          "summary": "Qui possède quoi, et qui libère.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "RAII en une phrase",
+              "body": [
+                "On attache une ressource (mémoire, fichier, verrou, socket) à un objet : le constructeur l’acquiert, le destructeur la libère. Comme le destructeur d’un objet local est toujours appelé — y compris quand une exception traverse — la ressource ne fuit jamais.",
+                "En C++ moderne, on n’écrit presque jamais delete : on utilise std::vector, std::string, std::unique_ptr, std::shared_ptr, std::lock_guard…"
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Trois pointeurs, trois relations",
+              "body": [
+                "unique_ptr : un seul propriétaire, non copiable, déplaçable. Coût nul. C’est le choix par défaut.",
+                "shared_ptr : propriété partagée avec un compteur de références (bloc de contrôle). L’objet est détruit quand le dernier shared_ptr disparaît.",
+                "weak_ptr : observe un objet géré par shared_ptr sans le posséder ; lock() rend un shared_ptr (vide si l’objet est mort). Il casse les cycles."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "refCount",
+              "title": "Manipule le compteur",
+              "intro": "Crée, copie, réinitialise et observe : regarde quand le destructeur est appelé, puis essaie le scénario de cycle."
+            },
+            {
+              "type": "check",
+              "prompt": "Deux objets se possèdent mutuellement par shared_ptr. Les variables qui les désignaient sont détruites. Que se passe-t-il ?",
+              "options": [
+                "Les compteurs restent à 1 : aucun n’est détruit, c’est une fuite.",
+                "Le compteur atteint 0 pour les deux : ils sont détruits normalement.",
+                "Le programme plante, car shared_ptr détecte les références circulaires."
+              ],
+              "answer": 0,
+              "explain": "Chacun garde l’autre en vie. Une des deux relations doit être un weak_ptr."
+            }
+          ],
+          "quiz": [
+            "c-sp-default",
+            "c-sp-copy",
+            "c-sp-weak",
+            "c-sp-makeshared",
+            "c-sp-raii-lock"
+          ]
+        },
+        {
+          "id": "cpp-move",
+          "title": "Copie et déplacement",
+          "summary": "Copier, déplacer, et la règle de 0 / 3 / 5.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Copie superficielle et copie profonde",
+              "body": [
+                "Si une classe contient un pointeur brut vers une ressource, la copie générée par le compilateur copie l’ADRESSE (copie superficielle) : deux objets croient posséder la même ressource, et la libèrent deux fois.",
+                "Solutions : écrire une copie profonde (dupliquer la ressource), ou interdire la copie (= delete) si la ressource est unique (fichier ouvert, socket, thread)."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Déplacer au lieu de copier",
+              "body": [
+                "Le constructeur de déplacement T(T&& autre) noexcept VOLE la ressource de autre puis la met à zéro (nullptr). Il y a toujours un seul propriétaire.",
+                "std::move(x) ne déplace rien : c’est un cast vers T&&. Il permet au compilateur de choisir le constructeur de déplacement. Après un déplacement, x est « valide mais non spécifié » : on peut le détruire ou lui réaffecter une valeur, pas compter sur son contenu."
+              ],
+              "code": "Fichier(Fichier&& o) noexcept : f_(o.f_) { o.f_ = nullptr; }\n~Fichier() { if (f_) std::fclose(f_); }"
+            },
+            {
+              "type": "text",
+              "title": "Règle de 0, 3, 5",
+              "body": [
+                "Règle de 0 : si tous les membres gèrent eux-mêmes leurs ressources (string, vector, unique_ptr), n’écrire aucune des fonctions spéciales. C’est l’objectif.",
+                "Règle de 5 : si une classe gère une ressource brute, définir (ou supprimer) destructeur, copie, affectation par copie, déplacement, affectation par déplacement."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Que fait exactement std::move(a) ?",
+              "options": [
+                "Il convertit a en référence de type T&& ; c’est le constructeur choisi qui déplace.",
+                "Il copie le contenu de a dans un temporaire, puis vide a.",
+                "Il transfère a vers le tas pour prolonger sa durée de vie."
+              ],
+              "answer": 0,
+              "explain": "std::move est un static_cast<T&&>. Sans constructeur de déplacement, la copie est utilisée."
+            }
+          ],
+          "quiz": [
+            "c-mv-what",
+            "c-mv-after",
+            "c-mv-noexcept",
+            "c-mv-rule0",
+            "c-mv-shallow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conc",
+      "title": "Concurrence",
+      "icon": "🧵",
+      "units": [
+        {
+          "id": "conc-race",
+          "title": "Threads et data races",
+          "summary": "Deux fils d’exécution, une mémoire commune.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Threads",
+              "body": [
+                "Un thread est un fil d’exécution. Les threads d’un même processus partagent le tas et les variables globales ; chacun a sa propre pile.",
+                "std::thread t(f); lance f. Avant la destruction de t, il faut appeler join() (attendre la fin) ou detach() ; sinon std::terminate est appelé. std::jthread (C++20) fait join automatiquement."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Data race",
+              "body": [
+                "Deux threads accèdent à la même donnée, au moins un écrit, sans synchronisation : c’est une data race, donc un comportement indéfini en C++ — pas seulement un résultat imprévisible.",
+                "++x n’est pas une opération unique : lire, calculer, écrire. Deux threads peuvent lire la même valeur et perdre un incrément."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "threadRace",
+              "title": "Choisis l’ordre d’exécution",
+              "intro": "Fais avancer les deux threads dans l’ordre de ton choix. Essaie d’obtenir x = 1, puis active le mutex ou l’atomique."
+            },
+            {
+              "type": "text",
+              "title": "Trois protections",
+              "body": [
+                "std::mutex + std::lock_guard : une seule section critique à la fois.",
+                "std::atomic<int> x; x.fetch_add(1) : une lecture-modification-écriture indivisible. Mais deux opérations atomiques successives (load puis store) ne forment pas un tout atomique.",
+                "Ne pas partager : chaque donnée a un seul thread propriétaire, et on échange des messages (file protégée)."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Deux threads font chacun x.store(x.load() + 1) sur un std::atomic<int> x initialisé à 0. Résultat ?",
+              "options": [
+                "1 ou 2 : chaque opération est atomique, mais pas la séquence load puis store.",
+                "Toujours 2, puisque x est déclaré atomique.",
+                "Comportement indéfini, car deux threads écrivent le même atomique."
+              ],
+              "answer": 0,
+              "explain": "Il faut une opération composée atomique : fetch_add(1) ou ++x sur l’atomique."
+            }
+          ],
+          "quiz": [
+            "c-rc-join",
+            "c-rc-shared",
+            "c-rc-ub",
+            "c-rc-flag",
+            "c-rc-critical"
+          ]
+        },
+        {
+          "id": "conc-sync",
+          "title": "Attendre et se coordonner",
+          "summary": "condition_variable, file protégée, deadlock.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Attendre sans tourner en rond",
+              "body": [
+                "std::condition_variable permet à un thread de dormir jusqu’à ce qu’une condition soit vraie. Il faut un std::unique_lock (pas lock_guard) car wait() relâche le verrou pendant l’attente et le reprend au réveil.",
+                "Toujours attendre avec un prédicat : cv.wait(lock, [&]{ return !file.empty() || stop; }); — il protège contre les réveils intempestifs et contre une notification envoyée avant l’attente."
+              ],
+              "code": "std::unique_lock<std::mutex> lk(m);\ncv.wait(lk, [&]{ return !q.empty() || stop; });\nif (stop && q.empty()) return;\nauto msg = std::move(q.front()); q.pop();"
+            },
+            {
+              "type": "text",
+              "title": "Producteur / consommateur et backpressure",
+              "body": [
+                "Un producteur dépose, un consommateur retire. Si le producteur va plus vite, une file non bornée grossit sans fin (mémoire).",
+                "File bornée : quand elle est pleine, il faut choisir — bloquer le producteur, rejeter le nouveau message, écraser le plus ancien, ou ne garder que le dernier état par clé (coalescence). Chaque stratégie perd quelque chose : c’est la backpressure."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Deadlock",
+              "body": [
+                "Thread 1 prend A puis attend B ; thread 2 prend B puis attend A : blocage définitif.",
+                "Remèdes : toujours prendre les verrous dans le même ordre ; std::scoped_lock lk(a, b); qui les prend ensemble sans interblocage ; ne jamais appeler du code inconnu (callback) en tenant un verrou."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Pourquoi passer un prédicat à condition_variable::wait ?",
+              "options": [
+                "Pour revérifier la condition à chaque réveil, y compris un réveil intempestif.",
+                "Pour que la notification soit mémorisée si personne n’attend encore.",
+                "Pour pouvoir se passer du mutex autour de la file partagée."
+              ],
+              "answer": 0,
+              "explain": "Sans prédicat, un réveil intempestif ou une notification déjà passée cassent l’attente."
+            }
+          ],
+          "quiz": [
+            "c-sy-unique",
+            "c-sy-deadlock",
+            "c-sy-bounded",
+            "c-sy-callback-lock",
+            "c-sy-notify"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dds",
+      "title": "DDS",
+      "icon": "📡",
+      "units": [
+        {
+          "id": "dds-basics",
+          "title": "Les briques de DDS",
+          "summary": "Publication / abonnement centré sur les données.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "L’idée",
+              "body": [
+                "DDS (Data Distribution Service, norme OMG) est un middleware de publication / abonnement CENTRÉ SUR LES DONNÉES : les applications lisent et écrivent des données typées sur des topics, sans se connaître et sans serveur central (pas de broker).",
+                "Le protocole réseau standard est DDSI-RTPS : deux implémentations différentes (Fast DDS, Cyclone DDS, RTI…) peuvent communiquer."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Les entités",
+              "body": [
+                "Domain : un numéro qui isole les systèmes (deux domaines ne se voient pas). DomainParticipant : la présence d’une application dans un domaine ; il crée tout le reste.",
+                "Topic : un nom + un type. Publisher / DataWriter : écrivent. Subscriber / DataReader : reçoivent. Le type est décrit en IDL ; un générateur (fastddsgen, idlc…) produit le code de sérialisation (CDR)."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "La découverte",
+              "body": [
+                "Chaque participant s’annonce (par défaut en multicast UDP) : c’est la découverte des participants (SPDP), puis des writers et readers (SEDP).",
+                "Un DataWriter et un DataReader sont associés (matched) s’ils ont le même domaine, le même nom de topic, des types compatibles et des QoS compatibles. Une donnée écrite avant l’association peut ne jamais arriver."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Qu’est-ce qui distingue DDS de MQTT ?",
+              "options": [
+                "DDS échange de pair à pair, sans broker central ; MQTT passe toujours par un broker.",
+                "DDS passe par un serveur central ; MQTT relie directement les applications.",
+                "DDS ne fonctionne qu’en TCP alors que MQTT utilise UDP."
+              ],
+              "answer": 0,
+              "explain": "MQTT : client ↔ broker (TCP). DDS : participants découverts dynamiquement, RTPS (UDP par défaut)."
+            }
+          ],
+          "quiz": [
+            "c-dds-domain",
+            "c-dds-entities",
+            "c-dds-rtps",
+            "c-dds-idl",
+            "c-dds-late-write"
+          ]
+        },
+        {
+          "id": "dds-instances",
+          "title": "Instances, échantillons, cycle de vie",
+          "summary": "Clés, take / read, dispose.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Clé, instance, échantillon",
+              "body": [
+                "Un champ marqué @key identifie à QUOI se rapporte une donnée. Toutes les données ayant la même valeur de clé forment une INSTANCE (un véhicule, un capteur). Chaque publication est un ÉCHANTILLON (sample) de cette instance.",
+                "Les QoS d’historique se comptent PAR INSTANCE : KEEP_LAST 1 = la dernière valeur de chaque véhicule."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Lire les données",
+              "body": [
+                "take() retire les échantillons du cache du DataReader ; read() les laisse (on peut les relire). Chaque échantillon s’accompagne d’un SampleInfo : valid_data, état de l’instance, horodatage source…",
+                "Un échantillon avec valid_data = false ne porte pas de données : il signale un changement d’état de l’instance."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Fin de vie d’une instance",
+              "body": [
+                "dispose() : l’entité n’existe plus (ex. véhicule détruit) → état NOT_ALIVE_DISPOSED. unregister / disparition de tous les writers → NOT_ALIVE_NO_WRITERS.",
+                "Une passerelle doit transmettre ces fins de vie aux clients, sinon l’entité reste affichée pour toujours."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "5 véhicules publient leur position 10 fois par seconde pendant une minute (clé = id du véhicule). Combien d’instances ?",
+              "options": [
+                "5, une par valeur de clé.",
+                "3 000, une par publication.",
+                "1, une seule par topic."
+              ],
+              "answer": 0,
+              "explain": "Les 3 000 publications sont des échantillons répartis sur 5 instances."
+            }
+          ],
+          "quiz": [
+            "c-in-take",
+            "c-in-valid",
+            "c-in-dispose",
+            "c-in-history",
+            "c-in-waitset"
+          ]
+        },
+        {
+          "id": "dds-qos",
+          "title": "QoS : fiabilité, durabilité, historique",
+          "summary": "Les réglages qui décident ce qui arrive.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Fiabilité et historique",
+              "body": [
+                "RELIABLE : les pertes sont détectées et renvoyées. BEST_EFFORT : envoyé une fois, tant pis si c’est perdu (bien pour des mises à jour très fréquentes).",
+                "KEEP_LAST n : garder les n derniers échantillons PAR INSTANCE. KEEP_ALL : tout garder jusqu’à livraison (avec des limites de ressources ; quand elles sont atteintes, write() peut bloquer puis échouer)."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Durabilité",
+              "body": [
+                "VOLATILE : un lecteur qui arrive en retard ne reçoit rien d’antérieur. TRANSIENT_LOCAL : le writer garde son historique et le rejoue aux nouveaux lecteurs, tant qu’il est vivant.",
+                "TRANSIENT et PERSISTENT : les données survivent au writer (service de durabilité, stockage). Elles sont définies par la norme mais leur prise en charge dépend de l’implémentation."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "qosLab",
+              "title": "Associe un writer et un reader",
+              "intro": "Change les QoS offertes et demandées, et le moment d’arrivée du lecteur. Observe l’association et les échantillons reçus."
+            },
+            {
+              "type": "text",
+              "title": "Règle de compatibilité",
+              "body": [
+                "Pour les QoS « requested / offered » (RxO) : ce que le lecteur DEMANDE doit être ≤ ce que le writer OFFRE. Reader RELIABLE + writer BEST_EFFORT : pas d’association, et souvent aucun message d’erreur visible. Réflexe : vérifier le compteur matched."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Un état « statut » doit être disponible pour un écran allumé en retard. Quel couple choisir ?",
+              "options": [
+                "TRANSIENT_LOCAL + KEEP_LAST 1, des deux côtés.",
+                "VOLATILE + KEEP_ALL, des deux côtés.",
+                "BEST_EFFORT + KEEP_LAST 1, durabilité par défaut."
+              ],
+              "answer": 0,
+              "explain": "La durabilité décide du rejeu ; l’historique décide de ce qui est gardé."
+            }
+          ],
+          "quiz": [
+            "c-qos-rxo",
+            "c-qos-besteffort",
+            "c-qos-keepall",
+            "c-qos-transient",
+            "c-qos-debug"
+          ]
+        },
+        {
+          "id": "dds-qos2",
+          "title": "QoS avancées",
+          "summary": "Deadline, liveliness, lifespan, ressources.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Le temps",
+              "body": [
+                "DEADLINE : période maximale entre deux mises à jour d’une instance. Le lecteur est prévenu si elle est dépassée (donnée périmée). Compatibilité : période offerte ≤ période demandée.",
+                "LIFESPAN : durée de validité d’un échantillon ; passé ce délai, il est retiré des caches.",
+                "LIVELINESS : comment savoir qu’un writer est toujours vivant (AUTOMATIC, MANUAL_BY_PARTICIPANT, MANUAL_BY_TOPIC) et en combien de temps on le déclare perdu (lease duration)."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Les ressources",
+              "body": [
+                "RESOURCE_LIMITS : max_samples, max_instances, max_samples_per_instance. Elles bornent la mémoire. Avec KEEP_ALL, atteindre une limite bloque le writer ou fait rejeter des données.",
+                "Bien choisir ses QoS, c’est partir du BESOIN MÉTIER : une position (fréquente, remplaçable), une commande (rare, critique), une alerte (à ne pas perdre), un statut (à rejouer)."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Un écran doit griser un capteur qui n’a rien envoyé depuis 2 s. Quelle QoS utiliser ?",
+              "options": [
+                "DEADLINE de 2 s côté lecteur : il est notifié quand le délai est dépassé.",
+                "LIFESPAN de 2 s côté writer : les échantillons arrivent plus vite.",
+                "HISTORY KEEP_LAST 2 : le lecteur garde les deux dernières secondes."
+              ],
+              "answer": 0,
+              "explain": "DEADLINE détecte l’absence de mise à jour ; LIFESPAN expire les données."
+            }
+          ],
+          "quiz": [
+            "c-q2-deadline",
+            "c-q2-lifespan",
+            "c-q2-liveliness",
+            "c-q2-choose",
+            "c-q2-limits"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "net",
+      "title": "Réseau et binaire",
+      "icon": "🌐",
+      "units": [
+        {
+          "id": "net-tcpudp",
+          "title": "TCP et UDP",
+          "summary": "Flux fiable ou datagrammes rapides.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Deux transports",
+              "body": [
+                "TCP : connexion, flux d’octets ORDONNÉ et FIABLE (retransmissions), contrôle de flux et de congestion. Une perte retarde tout ce qui suit (blocage en tête de file).",
+                "UDP : datagrammes indépendants, sans connexion ; ni fiabilité ni ordre, mais les frontières de chaque message sont préservées. Permet le multicast (un envoi, plusieurs récepteurs). DDS / RTPS utilise UDP par défaut et ajoute sa propre fiabilité."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "tcpUdp",
+              "title": "Envoie des messages",
+              "intro": "Règle le taux de perte et compare ce qui arrive en TCP et en UDP."
+            },
+            {
+              "type": "text",
+              "title": "Le piège du flux TCP",
+              "body": [
+                "Deux send() de 100 octets ne donnent pas forcément deux recv() de 100 octets : TCP ne connaît pas vos messages. Il faut un découpage applicatif (framing) : préfixe de longueur, délimiteur, ou protocole au-dessus (HTTP, WebSocket)."
+              ],
+              "code": "// lecture d’un message préfixé par sa longueur\nuint32_t len = lire_exactement(4);   // boucle sur recv\nauto corps = lire_exactement(ntohl(len));"
+            },
+            {
+              "type": "check",
+              "prompt": "Pourquoi faut-il un « framing » sur TCP ?",
+              "options": [
+                "TCP transporte un flux d’octets : les limites des envois ne sont pas conservées.",
+                "TCP perd parfois des octets, le framing permet de les retrouver.",
+                "TCP mélange l’ordre des octets, le framing les remet dans l’ordre."
+              ],
+              "answer": 0,
+              "explain": "TCP est fiable et ordonné, mais ne connaît pas la notion de message."
+            }
+          ],
+          "quiz": [
+            "c-net-hol",
+            "c-net-udp-boundary",
+            "c-net-multicast",
+            "c-net-port",
+            "c-net-choose"
+          ]
+        },
+        {
+          "id": "net-binary",
+          "title": "Bits, octets, endianness",
+          "summary": "Lire et écrire des données binaires.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Bits et entiers",
+              "body": [
+                "Un octet = 8 bits, 0 à 255 en non signé. Types de taille fixe : uint8_t, int16_t, uint32_t… Les entiers signés utilisent le complément à deux (C++20 l’impose).",
+                "Débordement : en NON signé, le calcul reboucle modulo 2^n (défini). En SIGNÉ, le débordement est un comportement INDÉFINI.",
+                "Opérations : & (masquer), | (activer), ^ (basculer), ~ (inverser), << >> (décaler). Désactiver le bit 3 : flags &= ~(1u << 3)."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "bytesLab",
+              "title": "Regarde les octets",
+              "intro": "Change la valeur, le type et l’ordre des octets ; passe au maximum puis fais +1."
+            },
+            {
+              "type": "text",
+              "title": "Endianness et sérialisation",
+              "body": [
+                "Big-endian : octet de poids fort en premier (« ordre réseau » de la plupart des protocoles, dont DIS). Little-endian : poids faible en premier (x86, ARM courant). htons / ntohl convertissent.",
+                "Ne jamais envoyer une struct avec memcpy : padding (alignement), endianness et tailles diffèrent selon la machine. On sérialise champ par champ, dans un ordre et un format définis (ou on utilise CDR, Protobuf, JSON…)."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Les octets 0x01 0x00 représentent un uint16_t big-endian. Quelle valeur ?",
+              "options": [
+                "256",
+                "1",
+                "16"
+              ],
+              "answer": 0,
+              "explain": "0x0100 = 256. En little-endian, ce serait 1."
+            }
+          ],
+          "quiz": [
+            "c-bin-be",
+            "c-bin-signed",
+            "c-bin-mask",
+            "c-bin-padding",
+            "c-bin-memcpy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "title": "Web et JavaScript",
+      "icon": "🖥️",
+      "units": [
+        {
+          "id": "web-browser",
+          "title": "Contraintes du navigateur et protocoles",
+          "summary": "Pourquoi une passerelle DDS → Web est nécessaire.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Ce qu’un navigateur ne peut pas faire",
+              "body": [
+                "Une page web n’a pas accès aux sockets TCP / UDP bruts : impossible de parler RTPS (UDP multicast) directement. Elle dispose de HTTP(S), WebSocket, Server-Sent Events, et des API plus récentes (WebTransport, WebRTC).",
+                "Sécurité : politique de même origine (same-origin) ; CORS pour autoriser des appels HTTP vers une autre origine (en-têtes renvoyés par le SERVEUR) ; une page HTTPS ne peut pas ouvrir de ws:// non chiffré (contenu mixte) → wss://."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Les candidats",
+              "body": [
+                "REST / HTTP : requête-réponse, sans état ; le temps réel passe par du polling (interroger régulièrement) — on voit un état à un instant, on peut rater des événements.",
+                "WebSocket : connexion persistante bidirectionnelle, ouverte par une requête HTTP « Upgrade » (réponse 101), puis des trames texte ou binaires dans les deux sens.",
+                "SSE : flux serveur → navigateur sur HTTP, texte, reconnexion automatique ; les commandes partent par des requêtes HTTP séparées."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Et aussi",
+              "body": [
+                "MQTT : publication / abonnement via un BROKER, QoS 0 / 1 / 2, messages retenus ; dans le navigateur, MQTT passe par WebSocket.",
+                "gRPC-Web : appels de procédure typés (Protobuf), mais le navigateur ne fait que de l’unaire et du streaming serveur, et il faut un proxy (ex. Envoy) devant le serveur gRPC.",
+                "Une passerelle DDS-Web traduit : abonnements DDS → messages vers les clients ; commandes des clients → publications DDS, après validation."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Pourquoi une page web ne peut-elle pas s’abonner directement à un topic DDS ?",
+              "options": [
+                "Le navigateur n’offre pas de socket UDP brut : il ne peut pas parler RTPS.",
+                "DDS exige une licence que les navigateurs n’ont pas.",
+                "Le JavaScript ne sait pas manipuler de données binaires."
+              ],
+              "answer": 0,
+              "explain": "Il faut un intermédiaire qui parle RTPS d’un côté et un protocole web de l’autre."
+            }
+          ],
+          "quiz": [
+            "c-web-ws-handshake",
+            "c-web-sse",
+            "c-web-cors",
+            "c-web-mixed",
+            "c-web-grpcweb",
+            "c-web-mqtt"
+          ]
+        },
+        {
+          "id": "web-async",
+          "title": "JavaScript asynchrone",
+          "summary": "Boucle d’événements, Promises, async / await.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Un seul thread, une boucle",
+              "body": [
+                "Le JavaScript d’une page s’exécute sur un seul thread. Le code synchrone tourne jusqu’au bout ; ensuite la boucle d’événements prend : d’abord TOUTES les microtâches (réactions de Promises, suite d’un await), puis UNE tâche (timer, événement réseau, clic), et recommence.",
+                "Conséquence : un calcul long bloque toute la page, y compris la réception des messages WebSocket."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "eventLoop",
+              "title": "Exécute pas à pas",
+              "intro": "Prédis l’ordre d’affichage, puis avance et regarde la pile, les microtâches et les tâches."
+            },
+            {
+              "type": "text",
+              "title": "Promises et async / await",
+              "body": [
+                "Une Promise représente un résultat futur (en attente, tenue, rompue). Une fonction async renvoie toujours une Promise ; await suspend la fonction jusqu’au résultat sans bloquer le thread.",
+                "Erreurs : avec await, un try / catch attrape le rejet. Sans await, un try / catch autour de l’appel ne voit rien : il faut .catch() sur la Promise."
+              ],
+              "code": "async function envoyer(cmd) {\n  try {\n    await client.send(cmd);   // le rejet arrive ici\n  } catch (e) {\n    afficherErreur(e);\n  }\n}"
+            },
+            {
+              "type": "check",
+              "prompt": "Ordre d’affichage : console.log('A'); setTimeout(()=>console.log('B'),0); Promise.resolve().then(()=>console.log('C')); console.log('D');",
+              "options": [
+                "A, D, C, B",
+                "A, B, C, D",
+                "A, D, B, C"
+              ],
+              "answer": 0,
+              "explain": "Synchrone (A, D), puis microtâche (C), puis tâche (B)."
+            }
+          ],
+          "quiz": [
+            "c-js-async-return",
+            "c-js-block",
+            "c-js-all",
+            "c-js-strict",
+            "c-js-json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sim",
+      "title": "Simulation distribuée",
+      "icon": "🛰️",
+      "units": [
+        {
+          "id": "sim-dis",
+          "title": "DIS",
+          "summary": "Distributed Interactive Simulation (IEEE 1278).",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Le principe",
+              "body": [
+                "DIS (norme IEEE 1278.1 ; la version 7 date de 2012) fait coopérer des simulateurs en échangeant des PDU (Protocol Data Units) binaires, en big-endian, le plus souvent en UDP (broadcast ou multicast). Il n’y a pas de serveur central : chaque simulateur diffuse l’état de ses entités.",
+                "Un en-tête commun indique la version du protocole, l’identifiant d’exercice, le type de PDU, l’horodatage et la longueur."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Entity State PDU",
+              "body": [
+                "Le PDU le plus courant décrit une entité : Entity ID (site, application, entité), Force ID (camp), Entity Type (kind, domain, country, category…), position en coordonnées géocentriques (ECEF, en double), vitesse, orientation (angles d’Euler), apparence (champ de bits), paramètres de dead reckoning, marquage.",
+                "Dead reckoning : les récepteurs EXTRAPOLENT la position entre deux PDU. L’émetteur ne renvoie un PDU que si l’écart dépasse un seuil, ou à l’échéance d’un battement de cœur (heartbeat, typiquement quelques secondes) : cela économise le réseau."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Pourquoi le dead reckoning réduit-il le trafic DIS ?",
+              "options": [
+                "Les récepteurs extrapolent la position ; l’émetteur ne publie que si l’écart dépasse un seuil.",
+                "Il compresse les PDU, qui deviennent deux fois plus petits.",
+                "Il regroupe toutes les entités d’un simulateur dans un seul PDU."
+              ],
+              "answer": 0,
+              "explain": "Moins de PDU pour un mouvement prévisible."
+            }
+          ],
+          "quiz": [
+            "c-dis-transport",
+            "c-dis-entityid",
+            "c-dis-endian",
+            "c-dis-coords",
+            "c-dis-heartbeat"
+          ]
+        },
+        {
+          "id": "sim-hla",
+          "title": "HLA",
+          "summary": "High Level Architecture (IEEE 1516).",
+          "cards": [
+            {
+              "type": "text",
+              "title": "Fédération et RTI",
+              "body": [
+                "HLA (norme IEEE 1516) organise des simulateurs — les FÉDÉRÉS — en une FÉDÉRATION. Ils ne communiquent pas directement : ils passent par la RTI (Run-Time Infrastructure), un logiciel qui fournit des services standardisés.",
+                "Le FOM (Federation Object Model) décrit ce qui est partagé : classes d’objets et leurs attributs, classes d’interactions et leurs paramètres (format OMT). Chaque fédéré a aussi un SOM qui décrit ce qu’il sait faire."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "Les services de la RTI",
+              "body": [
+                "Gestion de la fédération (créer, rejoindre, quitter), des déclarations (publier / s’abonner à des classes), des objets (enregistrer, mettre à jour, refléter les attributs ; envoyer / recevoir des interactions), de la propriété des attributs, du TEMPS (avance coordonnée du temps logique), et de la distribution des données.",
+                "La gestion du temps est un point fort de HLA : des simulations peuvent avancer de façon synchronisée, ce que ni DIS ni DDS ne proposent nativement."
+              ]
+            },
+            {
+              "type": "text",
+              "title": "DIS, HLA, DDS",
+              "body": [
+                "DIS : PDU fixes, diffusion UDP, temps réel, pas d’infrastructure. HLA : modèle d’objets configurable (FOM), RTI, gestion du temps. DDS : middleware générique centré données, QoS riches, sans broker.",
+                "Une passerelle DIS ↔ HLA s’appuie souvent sur le RPR FOM, qui reprend les notions des PDU DIS en classes HLA. Toute passerelle doit faire correspondre identités, unités, repères et sémantique temporelle."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Quel service distingue le plus HLA de DIS et DDS ?",
+              "options": [
+                "La gestion du temps logique coordonnée entre les fédérés.",
+                "La diffusion en multicast UDP des mises à jour.",
+                "L’identification des entités par site, application, entité."
+              ],
+              "answer": 0,
+              "explain": "Time management : l’avance du temps est coordonnée par la RTI."
+            }
+          ],
+          "quiz": [
+            "c-hla-rti",
+            "c-hla-fom",
+            "c-hla-objint",
+            "c-hla-time",
+            "c-hla-rpr"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "algo",
+      "title": "Algorithmique et complexité",
+      "icon": "📈",
+      "units": [
+        {
+          "id": "algo-bigo",
+          "title": "Complexité et structures de données",
+          "summary": "Estimer le coût avant de coder.",
+          "cards": [
+            {
+              "type": "text",
+              "title": "La notation O",
+              "body": [
+                "O(f(n)) décrit comment le nombre d’opérations grandit avec la taille n, en ignorant les constantes. O(1) constant, O(log n) logarithmique, O(n) linéaire, O(n log n) (bons tris), O(n²) (deux boucles imbriquées sur n).",
+                "On distingue le cas moyen et le pire cas, et le coût AMORTI (push_back d’un vector : O(1) amorti, même si une réallocation coûte O(n) de temps en temps)."
+              ]
+            },
+            {
+              "type": "widget",
+              "widget": "growth",
+              "title": "Fais grandir n",
+              "intro": "Compare la croissance des complexités quand n passe de 10 à un million."
+            },
+            {
+              "type": "text",
+              "title": "Les conteneurs",
+              "body": [
+                "vector : accès par indice O(1), ajout en fin O(1) amorti, insertion au milieu O(n), recherche non triée O(n). deque : ajout aux deux bouts O(1).",
+                "map (arbre équilibré) : recherche / insertion O(log n), éléments triés. unordered_map (table de hachage) : O(1) en moyenne, O(n) au pire.",
+                "Recherche dichotomique : O(log n), mais sur des données TRIÉES."
+              ]
+            },
+            {
+              "type": "check",
+              "prompt": "Chercher un id parmi 50 000 entités : quel conteneur ?",
+              "options": [
+                "unordered_map<id, Entité> : O(1) en moyenne.",
+                "vector<Entité> parcouru : O(1) car l’id sert d’indice.",
+                "list<Entité> : O(log n) grâce au chaînage."
+              ],
+              "answer": 0,
+              "explain": "Un id n’est pas un indice ; le vector impose un parcours O(n)."
+            }
+          ],
+          "quiz": [
+            "c-al-nested",
+            "c-al-pushback",
+            "c-al-map",
+            "c-al-broadcast",
+            "c-al-binary"
+          ]
+        }
+      ]
+    }
+  ]
+}

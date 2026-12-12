@@ -73,3 +73,12 @@ Publier une mise à jour : `git add -A && git commit -m "…" && git push && git
 ### 09/12/2026 — Mode Leçon (mobile d'abord)
 
 Écran d'accueil par défaut sur téléphone. Leçon de 5 ou 10 questions, par thème ou sur ses erreurs ; barre de progression ; grandes cartes de réponse tactiles ; confiance en un geste ; panneau de correction (vert / rouge) avec réponse attendue et explication ; vibration légère sur Android ; bilan de fin (anneau de score, XP, erreurs avec assurance, notions à revoir). Les XP récompensent l'effort et sont distincts de la maîtrise. Testé en émulation iPhone 13 et Pixel 7, thèmes clair et sombre, leçon complète, aucune erreur JavaScript.
+
+### 12/12/2026 — Apprendre, Quiz, Code
+
+- **Apprendre** (écran d'accueil) : 7 catégories → 16 notions. Chaque notion a trois onglets : **Leçon** (cartes, schéma interactif, question de vérification), **Quiz** (questions de la notion), **Code** (décrypter ou déboguer).
+- **8 schémas interactifs** (`dist/widgets.js`) : pile / tas pas à pas, compteur `shared_ptr` / `weak_ptr` et cycle, entrelacement de deux threads (sans protection, mutex, atomique), QoS DDS (association demandé ≤ offert, lecteur arrivé en retard), boucle d'événements JavaScript, octets / endianness / débordement, TCP contre UDP avec pertes, croissance des complexités.
+- **Code** : 6 codes à décrypter (toucher une ligne ou visite guidée) et 10 codes à déboguer (sélection des lignes, vérification, indices progressifs, solution).
+- **Quiz** (ancien mode Leçon) : 116 questions au total.
+- Contenus générés depuis `content/courses_src.py` et `content/code_src.py` (lancer les deux scripts après modification). Audit détaillé : `AUDIT.md`.
+- Testé : 15 tests Node ; parcours complet en émulation Pixel 7 (64 cartes, 8 schémas manipulés, 16 quiz d'unité, 16 codes), aucune erreur JavaScript ; version fichier unique testée hors serveur.

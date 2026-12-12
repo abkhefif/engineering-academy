@@ -1,4 +1,5 @@
 import {validatePack,mergeExercises,progress,orderExercises,decode16,bitResult,CONFIDENCE,isSettled,confidenceCase,errorNotebook,errorExercises,seededPick} from './engine.js';
+import {WIDGETS} from './widgets.js';
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='engineering-academy-v1', THEME_KEY='engineering-academy-theme';
 let state={schemaVersion:1,attempts:[],custom:[],manualErrors:[]}, writable=true;
@@ -8,6 +9,9 @@ function save(){try{if(!writable)throw Error();localStorage.setItem(KEY,JSON.str
 function newId(){return (crypto.randomUUID?crypto.randomUUID():Date.now().toString(16)+Math.random().toString(16).slice(2));}
 let exercises=[];
 try{const response=await fetch('exercises.json');if(!response.ok)throw Error();exercises=mergeExercises(validatePack(await response.json()).exercises,state.custom);}catch{$('#notice').textContent='Impossible de charger les exercices. Lancez le serveur indiqué dans README.md.';}
+let courses={courses:[]}, codeBank={items:[]};
+try{const r=await fetch('courses.json');if(r.ok)courses=await r.json();}catch{}
+try{const r=await fetch('code.json');if(r.ok)codeBank=await r.json();}catch{}
 const app=$('#app');
 let queue=[];   // file de révision (ex. « refaire mes erreurs ») ; vide = ordre normal
 
@@ -27,7 +31,7 @@ $('#markdown').onclick=()=>{
  download('academy-bilan.md','# Bilan Engineering Academy\n\n'+new Date().toLocaleDateString('fr-FR')+'\n\n'+attempts+'\n## Carnet d’erreurs\n\n'+(notebook||'Aucune erreur enregistrée.')+'\n\n## Révisions\n\n'+reviews,'text/markdown');
 };
 
-const pages={'Leçon':lessonHome,'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
+const pages={'Apprendre':learnHome,'Quiz':lessonHome,'Code':codeHome,'Tableau de bord':home,'Exercices':catalog,'Carnet d’erreurs':notebook,'Mode examen':exam,'Binary Lab':binary,'Complexity Master':complexity,'Progression':history,'Importer':imports};
 for(const [name,render] of Object.entries(pages)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');queue=[];document.body.classList.remove('lesson-mode');render();};$('#nav').append(b);}
 
 function home(){
@@ -215,7 +219,7 @@ function lessonHome(){
  const toRedo=errorExercises(exercises,state.attempts).length;
  app.innerHTML=`<div class="lhome">
   <div class="lstats"><div><b>${state.xp}</b><span>XP</span></div><div><b>${activeDays()}/7</b><span>jours actifs</span></div><div><b>${toRedo}</b><span>à revoir</span></div></div>
-  <button class="lhero" id="go5"><span class="lhero-t">Leçon rapide</span><span class="lhero-s">5 questions · environ 3 min</span></button>
+  <button class="lhero" id="go5"><span class="lhero-t">Quiz rapide</span><span class="lhero-s">5 questions · environ 3 min</span></button>
   <div class="lrow"><button class="lpill" id="go10">10 questions</button><button class="lpill" id="goerr" ${toRedo?'':'disabled'}>Revoir mes erreurs</button></div>
   <h2 class="lh2">Choisir un thème</h2>
   <div class="lchips">${modules.map(m=>`<button class="lchip" data-m="${esc(m)}">${esc(m)}<small>${exercises.filter(q=>q.module===m).length}</small></button>`).join('')}</div>
@@ -225,10 +229,10 @@ function lessonHome(){
  $('#goerr').onclick=()=>startLesson(errorExercises(exercises,state.attempts).slice(0,10));
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>startLesson(orderExercises(exercises.filter(q=>q.module===b.dataset.m),state.attempts).slice(0,5)));
 }
-function startLesson(list){
- const items=list.filter(q=>q.options&&q.options.length);
- if(!items.length) return lessonHome();
- const run={items,i:0,results:[],xp:0};
+function startLesson(list, back=lessonHome){
+ const items=list.filter(q=>q&&q.options&&q.options.length);
+ if(!items.length) return back();
+ const run={items,i:0,results:[],xp:0,back,source:list};
  lessonStep(run);
 }
 function lessonStep(run){
@@ -249,7 +253,7 @@ function lessonStep(run){
  const ready=()=>{$('#check').disabled=!(choice!==null&&conf!==null);};
  app.querySelectorAll('.lopt').forEach(b=>b.onclick=()=>{app.querySelectorAll('.lopt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');choice=Number(b.dataset.k);vibrate(8);ready();});
  app.querySelectorAll('.lcf').forEach(b=>b.onclick=()=>{app.querySelectorAll('.lcf').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');conf=Number(b.dataset.c);ready();});
- $('#quit').onclick=()=>{if(run.results.length===0||confirm('Quitter la leçon ? Tes réponses déjà données sont enregistrées.'))lessonHome();};
+ $('#quit').onclick=()=>{if(run.results.length===0||confirm('Quitter le quiz ? Tes réponses déjà données sont enregistrées.'))run.back();};
  $('#check').onclick=()=>{
   const ok=choice===q.answer;
   const attempt={id:newId(),date:new Date().toISOString(),exerciseId:q.id,version:q.version,title:q.title,skill:q.skill,kind:'mcq',mode:'lesson',response:q.options[choice],reference:q.reference,assisted:false,confidence:conf,lucky:false,seconds:Math.round((Date.now()-start)/1000),score:ok?10:0,assessment:'QCM automatique',error:ok?'Réponse exacte':'Erreur technique'};
@@ -279,14 +283,106 @@ function lessonEnd(run){
  const wrong=run.results.filter(r=>!r.ok||r.attempt.lucky);
  app.innerHTML=`<div class="lesson lend">
   <div class="lring" style="--p:${Math.round(good/n*100)}"><b>${good}/${n}</b><span>réussies</span></div>
-  <h1>${good===n?'Leçon parfaite !':good>=n/2?'Bien joué.':'Bonne séance d’entraînement.'}</h1>
+  <h1>${good===n?'Quiz parfait !':good>=n/2?'Bien joué.':'Bonne séance d’entraînement.'}</h1>
   <div class="lstats"><div><b>+${run.xp}</b><span>XP</span></div><div><b>${sure}</b><span>erreurs avec assurance</span></div><div><b>${wrong.length}</b><span>à revoir</span></div></div>
   ${wrong.length?`<h2 class="lh2">À revoir</h2>${wrong.map(r=>`<details class="lrev"><summary>${esc(r.q.title)}</summary><p>${esc(r.q.reference)}</p></details>`).join('')}`:''}
-  <button class="lhero" id="again"><span class="lhero-t">Nouvelle leçon</span><span class="lhero-s">5 questions</span></button>
-  <div class="lrow">${wrong.length?'<button class="lpill" id="redo">Refaire mes erreurs</button>':''}<button class="lpill" id="back">Accueil</button></div></div>`;
- $('#again').onclick=()=>startLesson(orderExercises(exercises,state.attempts).slice(0,5));
- if($('#redo')) $('#redo').onclick=()=>startLesson(wrong.map(r=>r.q));
- $('#back').onclick=lessonHome;
+  <button class="lhero" id="again"><span class="lhero-t">Nouveau quiz</span><span class="lhero-s">5 questions</span></button>
+  <div class="lrow">${wrong.length?'<button class="lpill" id="redo">Refaire mes erreurs</button>':''}<button class="lpill" id="back">Retour</button></div></div>`;
+ $('#again').onclick=()=>run.back===lessonHome?startLesson(orderExercises(exercises,state.attempts).slice(0,5)):startLesson(run.source,run.back);
+ if($('#redo')) $('#redo').onclick=()=>startLesson(wrong.map(r=>r.q),run.back);
+ $('#back').onclick=()=>run.back();
 }
 
-if(window.matchMedia('(max-width: 800px)').matches) lessonHome(); else home();
+// ================= Apprendre : catégories → unités → leçon / quiz / code =================
+if(!state.seen||typeof state.seen!=='object') state.seen={};      // cartes de leçon vues, par unité
+if(!state.code||typeof state.code!=='object') state.code={};      // résultats des exercices de code
+const exById=id=>exercises.find(q=>q.id===id);
+function unitQuizScore(u){const last=new Map();for(const a of state.attempts)if(isSettled(a))last.set(a.exerciseId,a);const ok=u.quiz.filter(id=>{const a=last.get(id);return a&&a.score>=8&&!a.assisted&&!a.lucky;}).length;return {ok,total:u.quiz.length};}
+function unitCode(u){return codeBank.items.filter(i=>i.unit===u.id);}
+function unitDone(u){const q=unitQuizScore(u),code=unitCode(u),cd=code.filter(i=>state.code[i.id]?.done).length;const parts=[state.seen[u.id]?1:0,q.total?q.ok/q.total:1,code.length?cd/code.length:1];return Math.round(parts.reduce((a,b)=>a+b,0)/3*100);}
+function bar(p){return `<div class="lbar small"><div style="width:${p}%"></div></div>`;}
+function learnHome(){
+ document.body.classList.add('lesson-mode');
+ app.innerHTML=`<div class="lhome"><h1 class="lpage">Apprendre</h1><p class="lnote">Choisis une catégorie : chaque notion a sa leçon interactive, son quiz et son code à lire ou à déboguer.</p>
+ <div class="lcats">${courses.courses.map(c=>{const p=Math.round(c.units.reduce((s,u)=>s+unitDone(u),0)/c.units.length);return `<button class="lcat" data-c="${esc(c.id)}"><span class="lico">${c.icon||'📘'}</span><span class="lcat-t">${esc(c.title)}</span><small>${c.units.length} notions · ${p} %</small>${bar(p)}</button>`;}).join('')}</div></div>`;
+ app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>courseView(b.dataset.c));
+}
+function courseView(cid){
+ const c=courses.courses.find(x=>x.id===cid); if(!c) return learnHome();
+ app.innerHTML=`<div class="lhome"><button class="lback" id="bk">← Catégories</button><h1 class="lpage">${c.icon||''} ${esc(c.title)}</h1>
+ ${c.units.map(u=>{const q=unitQuizScore(u),code=unitCode(u);return `<button class="lunit" data-u="${esc(u.id)}"><span class="lcat-t">${esc(u.title)}</span><small>${esc(u.summary)}</small><span class="ltags"><i>${state.seen[u.id]?'✔ ':''}Leçon</i><i>Quiz ${q.ok}/${q.total}</i>${code.length?`<i>Code ${code.filter(i=>state.code[i.id]?.done).length}/${code.length}</i>`:''}</span>${bar(unitDone(u))}</button>`;}).join('')}</div>`;
+ $('#bk').onclick=learnHome;
+ app.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>unitView(cid,b.dataset.u));
+}
+function unitView(cid,uid,tab='lesson'){
+ const c=courses.courses.find(x=>x.id===cid), u=c&&c.units.find(x=>x.id===uid); if(!u) return learnHome();
+ const code=unitCode(u), q=unitQuizScore(u);
+ app.innerHTML=`<div class="lhome"><button class="lback" id="bk">← ${esc(c.title)}</button><h1 class="lpage">${esc(u.title)}</h1>
+ <div class="ltabs"><button data-t="lesson" class="${tab==='lesson'?'on':''}">Leçon</button><button data-t="quiz" class="${tab==='quiz'?'on':''}">Quiz ${q.ok}/${q.total}</button><button data-t="code" class="${tab==='code'?'on':''}" ${code.length?'':'disabled'}>Code ${code.length}</button></div><div id="tab"></div></div>`;
+ $('#bk').onclick=()=>courseView(cid);
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>unitView(cid,uid,b.dataset.t));
+ const back=()=>unitView(cid,uid,'quiz');
+ if(tab==='lesson') cardsView($('#tab'),u,0,()=>unitView(cid,uid,'quiz'),code.length?()=>unitView(cid,uid,'code'):null);
+ if(tab==='quiz') $('#tab').innerHTML=`<p class="lnote">${q.total} questions sur cette notion. Réussies sans aide : ${q.ok}.</p><button class="lhero" id="qz"><span class="lhero-t">Lancer le quiz</span><span class="lhero-s">${q.total} questions</span></button>${u.quiz.map(exById).filter(Boolean).map(x=>`<details class="lrev"><summary>${esc(x.title)}</summary><p>${esc(x.prompt)}</p></details>`).join('')}`;
+ if(tab==='quiz') $('#qz').onclick=()=>startLesson(u.quiz.map(exById),back);
+ if(tab==='code') $('#tab').innerHTML=code.map(i=>`<button class="lunit" data-k="${esc(i.id)}"><span class="lcat-t">${i.kind==='debug'?'🐞 Déboguer':'🔍 Décrypter'} · ${esc(i.title)}</span><small>${esc(i.intro)}</small><span class="ltags"><i>${esc(i.lang.toUpperCase())}</i><i>${i.code.split('\n').length} lignes</i>${state.code[i.id]?.done?'<i>✔ fait</i>':''}</span></button>`).join('');
+ if(tab==='code') app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>codeView(b.dataset.k,()=>unitView(cid,uid,'code')));
+}
+function cardsView(el,u,i,toQuiz,toCode){
+ const card=u.cards[i], n=u.cards.length;
+ if(i===n-1){state.seen[u.id]=true;save();}
+ let body='';
+ if(card.type==='text') body=`<h2>${esc(card.title)}</h2>${card.body.map(p=>`<p>${esc(p)}</p>`).join('')}${card.code?`<pre class="lcode">${esc(card.code)}</pre>`:''}`;
+ if(card.type==='widget') body=`<h2>${esc(card.title)}</h2><p class="lnote">${esc(card.intro)}</p><div class="widget" id="wg"></div>`;
+ if(card.type==='check') body=`<h2>Vérifie</h2><p>${esc(card.prompt)}</p><div class="lopts">${seededPick(card.options.map((t,k)=>({t,k})),card.options.length,i+7).map(o=>`<button class="lopt" data-k="${o.k}"><span>${esc(o.t)}</span></button>`).join('')}</div><p id="ck" class="lnote"></p>`;
+ el.innerHTML=`<div class="lcard">${bar(Math.round((i+1)/n*100))}<p class="ltag">carte ${i+1} / ${n}</p>${body}</div>
+ <div class="lrow"><button class="lpill" id="pv" ${i===0?'disabled':''}>◀ Précédent</button>${i<n-1?'<button class="lpill lgo" id="nx">Suivant ▶</button>':''}</div>
+ ${i===n-1?`<button class="lhero" id="tq"><span class="lhero-t">Passer au quiz</span><span class="lhero-s">pour ancrer la notion</span></button>${toCode?'<button class="lpill wide" id="tc">Voir le code de cette notion</button>':''}`:''}`;
+ if(card.type==='widget'){try{WIDGETS[card.widget]($('#wg'));}catch(e){$('#wg').textContent='Schéma indisponible.';}}
+ if(card.type==='check') el.querySelectorAll('.lopt').forEach(b=>b.onclick=()=>{const k=Number(b.dataset.k);el.querySelectorAll('.lopt').forEach(x=>{x.disabled=true;const xk=Number(x.dataset.k);if(xk===card.answer)x.classList.add('good');else if(xk===k)x.classList.add('bad');});$('#ck').textContent=(k===card.answer?'Exact. ':'Pas tout à fait. ')+card.explain;vibrate(k===card.answer?20:[30,40,30]);});
+ $('#pv').onclick=()=>cardsView(el,u,i-1,toQuiz,toCode);
+ if($('#nx')) $('#nx').onclick=()=>{cardsView(el,u,i+1,toQuiz,toCode);el.scrollIntoView({behavior:'smooth'});};
+ if($('#tq')) $('#tq').onclick=toQuiz;
+ if($('#tc')) $('#tc').onclick=toCode;
+}
+// ---- Code : décrypter et déboguer ----
+function codeHome(){
+ document.body.classList.add('lesson-mode');
+ const unitTitle=id=>{for(const c of courses.courses)for(const u of c.units)if(u.id===id)return c.title+' · '+u.title;return id;};
+ const sec=(kind,title,txt)=>`<h2 class="lh2">${title}</h2><p class="lnote">${txt}</p>${codeBank.items.filter(i=>i.kind===kind).map(i=>`<button class="lunit" data-k="${esc(i.id)}"><span class="lcat-t">${esc(i.title)}</span><small>${esc(unitTitle(i.unit))}</small><span class="ltags"><i>${esc(i.lang.toUpperCase())}</i><i>${i.code.split('\n').length} lignes</i>${state.code[i.id]?.done?'<i>✔ fait</i>':''}</span></button>`).join('')}`;
+ app.innerHTML=`<div class="lhome"><h1 class="lpage">Code</h1>${sec('decode','🔍 Décrypter','Touche une ligne colorée pour savoir ce qu’elle fait, ou suis la visite guidée.')}${sec('debug','🐞 Déboguer','Trouve la ou les lignes fautives. Indices progressifs, puis la solution.')}</div>`;
+ app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>codeView(b.dataset.k,codeHome));
+}
+function codeView(id,back){
+ const it=codeBank.items.find(x=>x.id===id); if(!it) return back();
+ const lines=it.code.split('\n');
+ const notesAt=n=>(it.notes||[]).filter(a=>n>=a.line&&n<a.line+(a.span||1));
+ const sel=new Set(); let hint=0, k=-1;
+ app.innerHTML=`<div class="lhome"><button class="lback" id="bk">← Retour</button><p class="ltag">${it.kind==='debug'?'🐞 Déboguer':'🔍 Décrypter'} · ${esc(it.lang.toUpperCase())}</p><h1 class="lpage">${esc(it.title)}</h1><p>${esc(it.intro)}</p>${it.caveat?`<p class="lnote">${esc(it.caveat)}</p>`:''}
+ <div class="lsrc">${lines.map((l,n)=>`<div class="lsl ${it.kind==='decode'&&notesAt(n).length?'lann':''}" data-n="${n}"><span class="lno">${n+1}</span><code>${esc(l)||' '}</code></div>`).join('')}</div>
+ <div id="panel" class="lpanel"></div>
+ ${it.kind==='decode'?'<div class="lrow"><button class="lpill" id="gp">◀</button><button class="lpill lgo" id="gn">Visite guidée ▶</button></div>':'<div class="lrow"><button class="lpill" id="hint">Indice</button><button class="lpill lgo" id="chk">Vérifier</button></div><button class="lpill wide" id="sol">Voir la solution</button>'}</div>`;
+ $('#bk').onclick=back;
+ const panel=$('#panel');
+ const mark=ns=>app.querySelectorAll('.lsl').forEach(e=>e.classList.toggle('lcur',ns.includes(Number(e.dataset.n))));
+ if(it.kind==='decode'){
+  const show=a=>{panel.innerHTML=`<b>Ligne ${a.line+1}${(a.span||1)>1?'–'+(a.line+a.span):''} · ${esc(a.title)}</b><p>${esc(a.explain)}</p>`;mark(Array.from({length:a.span||1},(_,j)=>a.line+j));panel.scrollIntoView({block:'nearest',behavior:'smooth'});};
+  app.querySelectorAll('.lsl').forEach(e=>e.onclick=()=>{const as=notesAt(Number(e.dataset.n));if(as.length){k=it.notes.indexOf(as[0]);show(as[0]);}else{panel.innerHTML='<p class="lnote">Pas d’explication sur cette ligne : choisis une ligne colorée.</p>';mark([]);}});
+  $('#gn').onclick=()=>{k=Math.min(k+1,it.notes.length-1);show(it.notes[k]);if(k===it.notes.length-1){state.code[id]={done:true,date:new Date().toISOString()};save();}};
+  $('#gp').onclick=()=>{k=Math.max(k-1,0);show(it.notes[k]);};
+  panel.innerHTML=`<p class="lnote">${it.notes.length} explications. Touche une ligne colorée ou lance la visite guidée.</p>`;
+ } else {
+  const bugLines=new Set(it.bugs.map(b=>b.line));
+  app.querySelectorAll('.lsl').forEach(e=>e.onclick=()=>{const n=Number(e.dataset.n);sel.has(n)?sel.delete(n):sel.add(n);e.classList.toggle('lpick');});
+  panel.innerHTML='<p class="lnote">Touche les lignes que tu soupçonnes, puis « Vérifier ».</p>';
+  $('#hint').onclick=()=>{if(hint<it.hints.length){hint++;}panel.innerHTML=`<b>Indice ${hint} / ${it.hints.length}</b>${it.hints.slice(0,hint).map(x=>`<p>${esc(x)}</p>`).join('')}`;};
+  const reveal=found=>{panel.innerHTML=`<b>${found?'Bien vu !':'Solution'}</b>${it.bugs.map(b=>`<p><b>Ligne ${b.line+1}</b> — ${esc(b.explain)}</p>`).join('')}<p><b>Correction :</b> ${esc(it.solution)}</p>`;app.querySelectorAll('.lsl').forEach(e=>{if(bugLines.has(Number(e.dataset.n)))e.classList.add('lbug');});state.code[id]={done:true,found,hints:hint,date:new Date().toISOString()};save();};
+  $('#chk').onclick=()=>{const hit=[...sel].filter(n=>bugLines.has(n)).length, wrong=[...sel].filter(n=>!bugLines.has(n)).length;
+   if(!sel.size){panel.innerHTML='<p class="lnote">Sélectionne au moins une ligne.</p>';return;}
+   if(hit===bugLines.size&&!wrong){vibrate(20);reveal(true);return;}
+   panel.innerHTML=`<p>${hit} ligne(s) fautive(s) trouvée(s) sur ${bugLines.size}${wrong?`, ${wrong} ligne(s) correcte(s) marquée(s) à tort`:''}. Continue, ou demande un indice.</p>`;vibrate([30,40,30]);};
+  $('#sol').onclick=()=>reveal(false);
+ }
+}
+
+learnHome();

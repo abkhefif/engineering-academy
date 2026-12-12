@@ -1,6 +1,6 @@
 // Service worker : réseau d'abord (pour recevoir les mises à jour), cache en secours (hors connexion).
-const CACHE='ea-v3';
-const FILES=['./','index.html','app.js','engine.js','style.css','exercises.json','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const CACHE='ea-v4';
+const FILES=['./','index.html','app.js','engine.js','style.css','exercises.json','widgets.js','courses.json','code.json','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{

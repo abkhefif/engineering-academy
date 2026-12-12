@@ -55,5 +55,14 @@ test('seeded pick is reproducible, bounded and a permutation subset',()=>{
  assert.equal(new Set(seededPick(items,20,7)).size,20);
 });
 test('every shipped MCQ has balanced option lengths',()=>{
- for(const q of pack.exercises){const L=q.options.map(o=>o.length);assert.ok(Math.max(...L)<=2*Math.min(...L),q.id);}
+ // Réponses courtes (valeurs numériques, ordres d’affichage) exemptées ; sinon la bonne réponse ne doit pas se deviner à la longueur.
+ for(const q of pack.exercises){const L=q.options.map(o=>o.length);if(Math.max(...L)<=16)continue;assert.ok(Math.max(...L)<=2*Math.min(...L),q.id+' '+L);}
+});
+const courses=JSON.parse(fs.readFileSync(new URL('../dist/courses.json',import.meta.url)));
+test('every course unit references existing quiz questions and has valid checks',()=>{
+ const ids=new Set(pack.exercises.map(q=>q.id));
+ for(const c of courses.courses)for(const u of c.units){
+  assert.ok(u.quiz.length>=3,u.id);for(const id of u.quiz)assert.ok(ids.has(id),id);
+  for(const card of u.cards){assert.ok(['text','widget','check'].includes(card.type),u.id);if(card.type==='check')assert.ok(card.answer>=0&&card.answer<card.options.length,u.id);}
+ }
 });
