@@ -31,6 +31,7 @@ identifier = '''function newAttemptId() {
 script = engine + '\n' + widgets + '\n' + cards_ui + '\n' + identifier + '\n' + app
 html = (source / 'index.html').read_text()
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + (source / 'style.css').read_text() + '</style>')
+html = html.replace('<link rel="stylesheet" href="cards.css">', '<style>' + (source / 'cards.css').read_text() + '</style>')
 html = html.replace('<script type="module" src="app.js"></script>', '<script>' + script.replace('</script', '<\\/script') + '</script>')
 output = root / 'download' / 'Engineering-Academy.html'
 output.write_text(html)

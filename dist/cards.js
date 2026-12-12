@@ -22,16 +22,36 @@ export function recordChallenge(ctx, card, ok, confidence) {
   return {before, after, upgraded: RARITIES.indexOf(after) > RARITIES.indexOf(before)};
 }
 
+// Original geometric symbols for the eight learning sets.
+function setSymbol(symbol) {
+  const paths = {
+    memory: '<rect x="20" y="20" width="40" height="40" rx="8"/><rect x="30" y="30" width="20" height="20" rx="3"/><path d="M28 10v10m12-10v10m12-10v10M28 60v10m12-10v10m12-10v10M10 28h10m-10 12h10m-10 12h10M60 28h10m-10 12h10m-10 12h10"/>',
+    threads: '<path d="M20 12v18q0 10 20 10t20 10v18M60 12v18q0 10-20 10T20 50v18M40 12v56"/><circle cx="20" cy="12" r="4"/><circle cx="60" cy="68" r="4"/>',
+    network: '<path d="M40 16L16 58h48L40 16v42M16 58l24-18 24 18"/><circle cx="40" cy="16" r="7"/><circle cx="16" cy="58" r="7"/><circle cx="64" cy="58" r="7"/>',
+    bits: '<rect x="12" y="17" width="20" height="30" rx="10"/><path d="M48 22l10-5v30m-10 0h20M12 61h12m8 0h12m8 0h16"/>',
+    browser: '<rect x="10" y="15" width="60" height="50" rx="7"/><path d="M10 29h60M20 22h1m8 0h1m8 0h1M30 40l-8 8 8 8m20-16 8 8-8 8m-7-19-6 22"/>',
+    radar: '<circle cx="40" cy="40" r="29"/><circle cx="40" cy="40" r="18"/><circle cx="40" cy="40" r="6"/><path d="M40 40l21-21M40 8v7M8 40h7M65 40h7M40 65v7"/><circle cx="25" cy="49" r="3"/>',
+    chart: '<path d="M13 13v54h56M24 55V43h8v12m10 0V31h8v24m10 0V19h8v36M22 30l17-12 10 5 17-13"/>',
+    blueprint: '<rect x="28" y="9" width="24" height="17" rx="3"/><rect x="7" y="53" width="24" height="17" rx="3"/><rect x="49" y="53" width="24" height="17" rx="3"/><path d="M40 26v14H19v13m21-13h21v13"/>'
+  };
+  return `<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[symbol] || paths.blueprint}</svg>`;
+}
+
 function cardFace(ctx, card, {big = false} = {}) {
   const r = rarityOf(ctx, card), set = ctx.cards.sets.find(s => s.id === card.set), e = ctx.esc;
   const owned = r !== 'none';
-  return `<div class="tcg-card tcg-${r} ${big ? 'tcg-big' : ''}" style="--set:${set.color}" data-card="${e(card.id)}">
-    <div class="tcg-top"><span class="tcg-set">${e(set.title)}</span><span class="tcg-num">${card.number}/${set.size}</span></div>
-    <div class="tcg-art" data-symbol="${e(set.symbol)}">${owned ? '' : '?'}</div>
-    <div class="tcg-name">${owned ? e(card.term) : '???'}</div>
-    <div class="tcg-rarity">${RARITY_LABEL[r]}</div>
-    ${big && owned ? `<p class="tcg-text">${e(card.short)}</p><p class="tcg-sub">${e(card.detail)}</p><p class="tcg-trap"><b>Piège :</b> ${e(card.confusion)}</p>` : ''}
-    ${owned && cardDue(logOf(ctx, card)) ? '<span class="tcg-due">à réviser</span>' : ''}
+  const color = /^#[\da-f]{3,8}$/i.test(set.color) ? set.color : '#6486aa';
+  const top = `<div class="tcg-top"><span class="tcg-set">${e(set.title)}</span><span class="tcg-num">${String(card.number).padStart(2, '0')} / ${set.size}</span></div>`;
+  return `<div class="tcg-card tcg-${r} ${big ? 'tcg-big' : ''}" style="--set:${color}" data-card="${e(card.id)}">
+    <div class="tcg-turn">
+      <div class="tcg-face tcg-front">${top}
+        <div class="tcg-art">${setSymbol(set.symbol)}${owned ? '' : '<span class="tcg-lock">?</span>'}</div>
+        <div class="tcg-name">${owned ? e(card.term) : 'À découvrir'}</div>
+        <div class="tcg-rarity"><span aria-hidden="true">${{none:'◇',common:'◆',rare:'◆ ◆',epic:'✦',legendary:'✦ ✦'}[r]}</span> ${RARITY_LABEL[r]}</div>
+        ${owned && cardDue(logOf(ctx, card)) ? '<span class="tcg-due">À réviser</span>' : ''}
+      </div>
+      ${big && owned ? `<div class="tcg-face tcg-back" aria-hidden="true">${top}<h2>${e(card.term)}</h2><dl><dt>Définition</dt><dd>${e(card.short)}</dd><dt>Précision</dt><dd>${e(card.detail)}</dd><dt>Piège à éviter</dt><dd>${e(card.confusion)}</dd></dl></div>` : ''}
+    </div>
   </div>`;
 }
 
@@ -40,16 +60,28 @@ export function albumPage(ctx, filter = 'all') {
   document.body.classList.add('lesson-mode');
   const all = ctx.cards.cards, owned = all.filter(c => rarityOf(ctx, c) !== 'none');
   const due = owned.filter(c => cardDue(logOf(ctx, c)));
-  const count = r => all.filter(c => rarityOf(ctx, c) === r).length;
-  const shown = filter === 'all' ? all : filter === 'due' ? due : all.filter(c => c.set === filter);
-  app.innerHTML = `<div class="lhome tcg-album"><h1 class="lpage">Collection</h1>
-    <p class="lnote">${owned.length} / ${all.length} cartes · ${RARITIES.map(r => `${RARITY_LABEL[r]} ${count(r)}`).join(' · ')}</p>
-    <button class="lhero" id="tcg-play"><span class="lhero-t">Défi cartes</span><span class="lhero-s">5 cartes : à réviser d’abord, puis nouvelles</span></button>
-    <div class="lchips tcg-filters"><button class="lchip" data-f="all">Toutes</button><button class="lchip" data-f="due">À réviser (${due.length})</button>${ctx.cards.sets.map(s => {const n = all.filter(c => c.set === s.id && rarityOf(ctx, c) !== 'none').length; return `<button class="lchip" data-f="${esc(s.id)}">${esc(s.title)}<small>${n}/${s.size}${n === s.size ? ' ✔' : ''}</small></button>`;}).join('')}</div>
-    <div class="tcg-grid">${shown.map(c => cardFace(ctx, c)).join('')}</div>
-    <p class="lnote">On gagne une carte en réussissant son défi sans aide. Elle devient Rare, Épique puis Légendaire avec des réussites espacées de plusieurs jours et la réussite du quiz de sa notion. Une carte ne perd jamais sa rareté.</p></div>`;
-  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => albumPage(ctx, b.dataset.f));
-  app.querySelectorAll('.tcg-grid [data-card]').forEach(el => el.onclick = () => cardDetail(ctx, el.dataset.card, () => albumPage(ctx, filter)));
+  app.innerHTML = `<div class="lhome tcg-album"><div class="tcg-heading"><p class="tcg-eyebrow">ATLAS DES CONNAISSANCES</p><h1 class="lpage">Ta collection</h1><p class="lnote">${owned.length} cartes obtenues sur ${all.length} · ${ctx.cards.sets.length} sets à explorer</p></div>
+    <button class="lhero" id="tcg-play"><span class="lhero-t">Défi cartes</span><span class="lhero-s">5 cartes · révisions et découvertes</span></button>
+    <div class="tcg-controls"><label>Afficher<select id="tcg-filter"><option value="all">Tous les sets</option><option value="due">À réviser (${due.length})</option>${ctx.cards.sets.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}</select></label><label>Trier<select id="tcg-sort"><option value="number">Numéro du set</option><option value="rarity">Rareté décroissante</option><option value="name">Nom de la carte</option></select></label></div>
+    <div id="tcg-sets"></div><p class="lnote">Gagne tes cartes en réussissant leurs défis. Fais-les évoluer avec des réussites espacées et les quiz de leur notion.</p></div>`;
+  const selection = app.querySelector('#tcg-filter'), sort = app.querySelector('#tcg-sort');
+  selection.value = filter;
+  const render = () => {
+    filter = selection.value;
+    const shown = filter === 'all' ? all : filter === 'due' ? due : all.filter(c => c.set === filter);
+    app.querySelector('#tcg-sets').innerHTML = ctx.cards.sets.map(set => {
+      const cards = shown.filter(c => c.set === set.id);
+      if (!cards.length) return '';
+      if (sort.value === 'rarity') cards.sort((a,b) => RARITIES.indexOf(rarityOf(ctx,b)) - RARITIES.indexOf(rarityOf(ctx,a)) || a.number-b.number);
+      if (sort.value === 'name') cards.sort((a,b) => a.term.localeCompare(b.term,'fr'));
+      const n = owned.filter(c => c.set === set.id).length, complete = n === set.size;
+      return `<section class="tcg-section ${complete ? 'tcg-complete' : ''}" aria-label="${esc(set.title)}"><div class="tcg-set-heading"><h2>${esc(set.title)}</h2><span>${complete ? '✦ Set complet · ' : ''}${n}/${set.size}</span></div><progress max="${set.size}" value="${n}" aria-label="Cartes obtenues dans ${esc(set.title)}"></progress><div class="tcg-grid">${cards.map(c => `<button class="tcg-open" data-open="${esc(c.id)}" aria-label="${rarityOf(ctx,c)==='none' ? 'Carte non obtenue' : esc(c.term)} · ${RARITY_LABEL[rarityOf(ctx,c)]} · ${c.number}/${set.size}">${cardFace(ctx,c)}</button>`).join('')}</div></section>`;
+    }).join('') || '<p class="lnote">Aucune carte à réviser pour le moment.</p>';
+    app.querySelectorAll('[data-open]').forEach(button => button.onclick = () => cardDetail(ctx, button.dataset.open, () => albumPage(ctx, filter)));
+  };
+  selection.onchange = render;
+  sort.onchange = render;
+  render();
   app.querySelector('#tcg-play').onclick = () => {
     const fresh = all.filter(c => rarityOf(ctx, c) === 'none');
     const pick = [...due, ...fresh.filter(c => ctx.unitScore(c.unit) > 0), ...fresh].slice(0, 5).map(c => c.id);
@@ -59,10 +91,23 @@ export function albumPage(ctx, filter = 'all') {
 
 function cardDetail(ctx, id, back) {
   const c = ctx.cards.cards.find(x => x.id === id), r = rarityOf(ctx, c), log = logOf(ctx, c);
-  ctx.app.innerHTML = `<div class="lhome"><button class="lback" id="bk">← Collection</button>${cardFace(ctx, c, {big: true})}
+  ctx.app.innerHTML = `<div class="lhome tcg-detail"><button class="lback" id="bk">Collection</button>${cardFace(ctx, c, {big: true})}
+    ${r !== 'none' ? '<button class="tcg-flip-button" id="flip" aria-pressed="false">Retourner la carte</button>' : ''}
     <div class="lcard"><b>Prochaine étape</b><p>${ctx.esc(cardNext(log, ctx.unitScore(c.unit)))}</p><p class="lnote">${log.length} défi(s) · ${log.filter(e => e.ok).length} réussi(s)</p></div>
     <button class="lhero" id="one"><span class="lhero-t">${r === 'none' ? 'Gagner cette carte' : 'Défier cette carte'}</span><span class="lhero-s">1 question</span></button></div>`;
   ctx.app.querySelector('#bk').onclick = back;
+  if (r !== 'none') {
+    const card = ctx.app.querySelector('.tcg-card'), button = ctx.app.querySelector('#flip');
+    const flip = () => {
+      const turned = card.classList.toggle('tcg-flipped');
+      card.querySelector('.tcg-front').setAttribute('aria-hidden', String(turned));
+      card.querySelector('.tcg-back').setAttribute('aria-hidden', String(!turned));
+      button.setAttribute('aria-pressed', String(turned));
+      button.textContent = turned ? 'Voir le recto' : 'Lire le verso';
+    };
+    button.onclick = flip;
+    card.onclick = flip;
+  }
   ctx.app.querySelector('#one').onclick = () => cardChallengeRun(ctx, [id], () => cardDetail(ctx, id, back));
 }
 
