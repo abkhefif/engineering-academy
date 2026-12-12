@@ -67,3 +67,52 @@ export function seededPick(items, n, seed){
  const a=[...items]; for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
  return a.slice(0,Math.min(n,a.length));
 }
+
+// --- Cartes à collectionner (règles) ---
+// Une carte par terme du glossaire. On la gagne en réussissant son défi SANS aide ; la rareté monte
+// avec des réussites espacées dans le temps (révision espacée) et la réussite du quiz de la notion.
+// La rareté ne redescend jamais (c'est une collection) ; une carte peut en revanche être « à réviser ».
+export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
+export const RARITY_LABEL = {none: 'Non obtenue', common: 'Commune', rare: 'Rare', epic: 'Épique', legendary: 'Légendaire'};
+const DAY = 86400000;
+export function cardId(term) {
+  return term.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+// Défi : retrouver la bonne définition parmi celles d'autres termes du même domaine.
+export function cardChallenge(card, cards, seed) {
+  const same = cards.filter(c => c.id !== card.id && c.set === card.set);
+  const pool = same.length >= 2 ? same : cards.filter(c => c.id !== card.id);
+  const distractors = seededPick(pool, 2, seed).map(c => c.short);
+  const options = seededPick([card.short, ...distractors].map((t, k) => ({t, k})), 3, seed + 1);
+  return {prompt: `Quelle est la bonne définition de « ${card.term} » ?`, options: options.map(o => o.t), answer: options.findIndex(o => o.k === 0)};
+}
+// Rareté obtenue à partir du journal des défis de cette carte et du score du quiz de sa notion (0..1).
+export function cardRarity(log, unitScore = 0) {
+  const ok = log.filter(e => e.ok && !e.assisted).map(e => Date.parse(e.date)).sort((a, b) => a - b);
+  if (!ok.length) return 'none';
+  const span = (ok.at(-1) - ok[0]) / DAY;
+  const days = new Set(ok.map(t => new Date(t).toISOString().slice(0, 10))).size;
+  if (ok.length >= 4 && days >= 3 && span >= 14 && unitScore >= 0.8) return 'legendary';
+  if (ok.length >= 3 && days >= 3 && span >= 7 && unitScore >= 0.6) return 'epic';
+  if (ok.length >= 2 && days >= 2 && span >= 3) return 'rare';
+  return 'common';
+}
+// Ce qu'il manque pour la rareté suivante (texte pour l'interface).
+export function cardNext(log, unitScore = 0) {
+  const r = cardRarity(log, unitScore);
+  const ok = log.filter(e => e.ok && !e.assisted).map(e => Date.parse(e.date)).sort((a, b) => a - b);
+  const span = ok.length ? Math.floor((ok.at(-1) - ok[0]) / DAY) : 0;
+  if (r === 'none') return 'Réussis son défi sans aide.';
+  if (r === 'common') return `Réussis-le de nouveau au moins 3 jours après la première fois (écart actuel : ${span} j).`;
+  if (r === 'rare') return `3 réussites sur 3 jours différents, étalées sur 7 jours, et 60 % du quiz de la notion (écart : ${span} j).`;
+  if (r === 'epic') return `4 réussites sur 14 jours et 80 % du quiz de la notion (écart : ${span} j).`;
+  return 'Rareté maximale.';
+}
+// À réviser : dernier défi raté, ou dernière réussite trop ancienne pour sa rareté.
+export function cardDue(log, now = Date.now()) {
+  if (!log.length) return false;
+  const last = log.at(-1);
+  if (!last.ok) return true;
+  const wait = {common: 3, rare: 7, epic: 14, legendary: 30}[cardRarity(log, 1)] || 3;
+  return now - Date.parse(last.date) >= wait * DAY;
+}
