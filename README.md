@@ -90,3 +90,7 @@ Barre d'onglets mobile et page « Plus » ; code avec retour à la ligne et tail
 ### 12/12/2026 — Mode cartes à collectionner (règles et version fonctionnelle)
 
 103 cartes (une par terme du glossaire, 8 sets). Gain par défi sans aide ; rareté Commune → Rare → Épique → Légendaire selon des réussites espacées et le quiz de la notion ; jamais de perte de rareté ; « à réviser » selon l'ancienneté. Accès : Plus → Collection, bannière sur Apprendre, « Défi cartes de cette notion » dans l'onglet Quiz d'une notion. Règles dans `engine.js` (testées), données `content/cards_src.py`, interface `dist/cards.js`. Visuel final : voir `CARDS_SPEC.md` (Codex).
+
+### Visuel des cartes (Codex, fusionné après revue)
+
+Design par rareté (Commune, Rare, Épique avec reflet, Légendaire dorée avec brillance), icônes SVG originales par set, recto / verso animé (définition, précision, piège), album groupé par set avec progression et tri, animation de gain respectant `prefers-reduced-motion`. Styles dans `dist/cards.css`.
