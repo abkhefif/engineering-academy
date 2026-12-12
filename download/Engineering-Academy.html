@@ -164,18 +164,48 @@ html:not([data-theme=light]) {--ink:#e6eef7;--soft:#9eafc5;--line:#34475f;--card
 .lchiplink{border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--g2);font-size:12px;font-weight:700;padding:3px 9px}
 .lfiche ul{padding-left:20px;line-height:1.6}.lq2{margin:10px 0 2px}
 .lfiche.hide .lans{filter:blur(6px);cursor:pointer;user-select:none}.lfiche.hide .lans:active{filter:none}
-/* ===== Cartes : style de base (fonctionnel) — à remplacer par le visuel de Codex dans cards.css ===== */
-.tcg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
-.tcg-card{position:relative;border-radius:14px;border:3px solid var(--line);background:var(--card);padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:190px}
-.tcg-card .tcg-top{display:flex;justify-content:space-between;font-size:11px;color:var(--soft)}
-.tcg-art{flex:1;min-height:70px;border-radius:10px;background:var(--set);opacity:.85;display:grid;place-items:center;color:#fff;font-size:30px;font-weight:800}
-.tcg-name{font-weight:800;font-size:14px}.tcg-rarity{font-size:11px;font-weight:800;text-transform:uppercase;color:var(--soft)}
-.tcg-none{filter:grayscale(1);opacity:.55}.tcg-common{border-color:#94a3b8}.tcg-rare{border-color:#3b82f6}.tcg-epic{border-color:#a855f7}.tcg-legendary{border-color:#f59e0b}
-.tcg-big{max-width:340px;margin:10px auto;cursor:default}.tcg-big .tcg-art{min-height:140px}.tcg-text{font-weight:700}.tcg-sub,.tcg-trap{font-size:13px;color:var(--soft)}
-.tcg-due{position:absolute;top:-8px;right:-6px;background:var(--ko);color:#fff;border-radius:10px;font-size:10px;font-weight:800;padding:2px 7px}
-.lesson .tcg-card{max-width:200px;margin:0 auto 10px;min-height:150px;cursor:default}
-.tcg-reveal .tcg-card{max-width:180px;margin:10px auto}
-.tcg-banner{border-color:#f59e0b!important}
+</style><style>/* Collection scientifique. All visual rules are scoped to the card UI. */
+.tcg-album,.tcg-detail,.tcg-card{--tcg-paper:#142237;--tcg-ink:#eff5ff;--tcg-muted:#b1c2d8;--tcg-rule:#3c506b}
+html[data-theme=light] .tcg-album,html[data-theme=light] .tcg-detail,html[data-theme=light] .tcg-card{--tcg-paper:#f8fafc;--tcg-ink:#17263d;--tcg-muted:#485b73;--tcg-rule:#b0bfd0}
+.tcg-heading{margin:18px 0 24px}.tcg-eyebrow{font-size:11px;font-weight:800;letter-spacing:2px;color:var(--soft)}
+.tcg-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}.tcg-controls label{font-size:13px;font-weight:700;color:var(--soft)}
+.tcg-controls select{display:block;width:100%;min-width:0;margin-top:6px;font-size:14px;min-height:44px;background:var(--card);color:var(--ink)}
+.tcg-section{margin:28px 0 36px}.tcg-set-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.tcg-set-heading h2{font-size:18px;margin:0}.tcg-set-heading>span{font-size:12px;color:var(--soft);text-align:right}
+.tcg-section progress{display:block;appearance:none;width:100%;height:5px;border:0;border-radius:4px;overflow:hidden;background:var(--line);margin:12px 0 18px}
+.tcg-section progress::-webkit-progress-bar{background:var(--line)}.tcg-section progress::-webkit-progress-value{background:var(--g2)}.tcg-section progress::-moz-progress-bar{background:var(--g2)}
+.tcg-complete .tcg-set-heading{border-left:3px solid #d5ab45;padding-left:12px}.tcg-complete progress::-webkit-progress-value{background:linear-gradient(90deg,#ae7a19,#f1d177,#ae7a19)}.tcg-complete progress::-moz-progress-bar{background:#ae7a19}
+.tcg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px;margin:16px 0}
+button.tcg-open,html[data-theme=light] button.tcg-open,html[data-theme=light] button.tcg-open:hover{display:block;width:100%;min-width:0;padding:0;border:0;border-radius:16px;background:transparent;color:inherit;text-align:inherit;box-shadow:none}
+.tcg-open:hover .tcg-card{transform:translateY(-3px)}.tcg-open:focus-visible{outline:3px solid var(--g2);outline-offset:5px}
+.tcg-card{--foil:#94a3b8;--frame:linear-gradient(145deg,#c3cfda,#53677e 45%,#adbac9);position:relative;min-width:0;color:var(--tcg-ink);perspective:1200px;transition:transform .2s ease;isolation:isolate;text-align:left}
+.tcg-turn{display:grid;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.tcg-face{grid-area:1/1;min-width:0;position:relative;display:flex;flex-direction:column;gap:10px;padding:13px;border:3px solid transparent;border-radius:16px;background:linear-gradient(var(--tcg-paper),var(--tcg-paper)) padding-box,var(--frame) border-box;box-shadow:0 6px 16px #0002,inset 0 0 0 1px var(--tcg-rule);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.tcg-front{min-height:250px}.tcg-face::after{content:'';position:absolute;inset:5px;border:1px solid var(--foil);border-radius:10px;opacity:.35;pointer-events:none}
+.tcg-top{display:flex;justify-content:space-between;align-items:start;gap:6px;font-size:10px;font-weight:700;color:var(--tcg-muted);line-height:1.35;min-height:28px}.tcg-set{overflow-wrap:anywhere;max-width:70%}.tcg-num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tcg-art{position:relative;display:grid;place-items:center;min-height:92px;flex:1;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--set) 28%,transparent),transparent 72%),repeating-linear-gradient(0deg,transparent 0 18px,color-mix(in srgb,var(--set) 13%,transparent) 19px 20px);border-top:1px solid color-mix(in srgb,var(--set) 40%,transparent);border-bottom:1px solid color-mix(in srgb,var(--set) 40%,transparent);color:var(--set)}
+.tcg-art svg{width:72px;height:72px;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--set) 30%,transparent))}
+.tcg-name{font-size:15px;font-weight:800;line-height:1.25;overflow-wrap:anywhere;min-height:38px;display:flex;align-items:center;letter-spacing:-.3px}.tcg-rarity{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--tcg-muted)}.tcg-rarity>span{color:var(--foil)}
+.tcg-rare{--foil:#70b9ff;--frame:linear-gradient(140deg,#a4d8ff,#2875c0 35%,#183967 55%,#7dc5ff)}
+.tcg-epic{--foil:#c6a0ff;--frame:linear-gradient(135deg,#e2c9ff,#8854ca 30%,#5a3195 58%,#d0acfa 85%)}
+.tcg-epic .tcg-art::after{content:'';position:absolute;inset:0;background:linear-gradient(125deg,transparent 20%,#c897ff22 36%,#9ce5ff33 43%,transparent 56%);pointer-events:none}
+.tcg-legendary{--foil:#e8c86d;--frame:linear-gradient(135deg,#fff1ad,#b7852b 25%,#f6d884 42%,#856019 60%,#ffe8a0 82%,#b7852b)}
+.tcg-legendary .tcg-face{box-shadow:0 7px 22px #b7852b26,inset 0 0 0 1px #b7852b80}
+.tcg-legendary .tcg-front::before{content:'';position:absolute;inset:-50%;background:linear-gradient(115deg,transparent 42%,#fff5ce55 49%,transparent 56%);transform:translateX(-70%);animation:tcg-shine 1.2s ease-out both;pointer-events:none;z-index:2}
+.tcg-none{--foil:#718096;--frame:linear-gradient(135deg,#64748b,#334155)}.tcg-none .tcg-art{filter:grayscale(1);opacity:.5}.tcg-none .tcg-art svg{opacity:.35;fill:currentColor;stroke-width:1}.tcg-lock{position:absolute;font-size:28px;font-weight:800;color:var(--tcg-ink)}
+.tcg-due{align-self:flex-start;border-radius:5px;padding:3px 6px;background:#ffe5bd;color:#6b3700;font-size:10px;font-weight:800}
+.tcg-big{max-width:350px;margin:20px auto 12px;cursor:pointer}.tcg-big .tcg-front{min-height:430px}.tcg-big .tcg-art svg{width:130px;height:130px}.tcg-big .tcg-name{font-size:25px;min-height:60px}.tcg-big .tcg-top{font-size:12px}.tcg-big .tcg-rarity{font-size:12px}
+.tcg-back{transform:rotateY(180deg);align-self:stretch;padding:24px;gap:14px}.tcg-back h2{font-size:23px;margin:0;overflow-wrap:anywhere}.tcg-back dl{margin:0}.tcg-back dt{color:var(--tcg-muted);text-transform:uppercase;letter-spacing:1px;font-size:11px;font-weight:800;margin:16px 0 5px}.tcg-back dd{font-size:15px;line-height:1.6;margin:0;overflow-wrap:anywhere}.tcg-back dt:last-of-type{color:var(--tcg-ink)}
+.tcg-flipped .tcg-turn{transform:rotateY(180deg)}.tcg-detail .tcg-flip-button{display:block;margin:0 auto 24px;min-height:44px;font-size:14px}
+.lesson>.tcg-card{max-width:180px;margin:0 auto 18px}.lesson>.tcg-card .tcg-front{min-height:210px}.lesson>.tcg-card .tcg-art{min-height:60px}
+.tcg-reveal{position:relative;isolation:isolate;max-width:180px;margin:12px auto}.tcg-reveal .tcg-card{animation:tcg-unpack 1.2s cubic-bezier(.2,.7,.2,1) both}.tcg-reveal::before{content:'';position:absolute;inset:0;z-index:3;background:linear-gradient(135deg,#344b68,#1b2c43 40%,#8193ac 41%,#23364e 43%);border:1px solid #bcc9da;border-radius:16px;pointer-events:none;animation:tcg-wrapper 1.2s ease-in-out both}
+.lsheet .tcg-reveal .tcg-front{min-height:180px;gap:6px}.lsheet .tcg-reveal .tcg-art{min-height:40px}.lsheet .tcg-reveal .tcg-art svg{width:45px;height:45px}.tcg-banner{border-color:#b7852b!important}
+html[data-theme=light] .tcg-card{--foil:#55657b}html[data-theme=light] .tcg-rare{--foil:#145ea4}html[data-theme=light] .tcg-epic{--foil:#7540a5}html[data-theme=light] .tcg-legendary{--foil:#805b09}
+@keyframes tcg-shine{to{transform:translateX(70%)}}
+@keyframes tcg-unpack{0%{opacity:0;transform:scale(.88) rotate(-5deg)}35%{opacity:1}75%{transform:scale(1.03) rotate(1deg)}100%{opacity:1;transform:none}}
+@keyframes tcg-wrapper{0%,15%{opacity:1;transform:none}65%,100%{opacity:0;transform:translateY(-70px) rotate(8deg)}}
+@media(min-width:650px){.tcg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:360px){.tcg-face{padding:10px}.tcg-top{font-size:9px}.tcg-name{font-size:14px}.tcg-controls{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.tcg-card,.tcg-turn{transition:none}.tcg-legendary .tcg-front::before,.tcg-reveal::before{display:none}.tcg-reveal .tcg-card{animation:none}}
 </style></head><body><aside><a class="brand" href="#">EA<span>Engineering <br>Academy</span></a><p class="muted">Préparation DDS-Web</p><nav id="nav"></nav><footer>Apprendre · Expliquer · Appliquer<br>Progression enregistrée sur ce navigateur.</footer></aside><main><header><span>TON ATELIER D’INGÉNIERIE</span><button id="theme">Mode clair</button><button id="export">Exporter JSON</button><button id="markdown">Bilan Markdown</button></header><div id="notice" role="status"></div><section id="app"></section></main><nav id="tabbar" aria-label="Navigation principale"></nav><script>const intervals = [1,3,7,14,30];
 function validatePack(pack) {
   if (pack.schemaVersion !== 1 || !Array.isArray(pack.exercises) || !pack.exercises.length) throw Error('Format attendu : schemaVersion 1 et exercises non vide.');
@@ -588,16 +618,36 @@ function recordChallenge(ctx, card, ok, confidence) {
   return {before, after, upgraded: RARITIES.indexOf(after) > RARITIES.indexOf(before)};
 }
 
+// Original geometric symbols for the eight learning sets.
+function setSymbol(symbol) {
+  const paths = {
+    memory: '<rect x="20" y="20" width="40" height="40" rx="8"/><rect x="30" y="30" width="20" height="20" rx="3"/><path d="M28 10v10m12-10v10m12-10v10M28 60v10m12-10v10m12-10v10M10 28h10m-10 12h10m-10 12h10M60 28h10m-10 12h10m-10 12h10"/>',
+    threads: '<path d="M20 12v18q0 10 20 10t20 10v18M60 12v18q0 10-20 10T20 50v18M40 12v56"/><circle cx="20" cy="12" r="4"/><circle cx="60" cy="68" r="4"/>',
+    network: '<path d="M40 16L16 58h48L40 16v42M16 58l24-18 24 18"/><circle cx="40" cy="16" r="7"/><circle cx="16" cy="58" r="7"/><circle cx="64" cy="58" r="7"/>',
+    bits: '<rect x="12" y="17" width="20" height="30" rx="10"/><path d="M48 22l10-5v30m-10 0h20M12 61h12m8 0h12m8 0h16"/>',
+    browser: '<rect x="10" y="15" width="60" height="50" rx="7"/><path d="M10 29h60M20 22h1m8 0h1m8 0h1M30 40l-8 8 8 8m20-16 8 8-8 8m-7-19-6 22"/>',
+    radar: '<circle cx="40" cy="40" r="29"/><circle cx="40" cy="40" r="18"/><circle cx="40" cy="40" r="6"/><path d="M40 40l21-21M40 8v7M8 40h7M65 40h7M40 65v7"/><circle cx="25" cy="49" r="3"/>',
+    chart: '<path d="M13 13v54h56M24 55V43h8v12m10 0V31h8v24m10 0V19h8v36M22 30l17-12 10 5 17-13"/>',
+    blueprint: '<rect x="28" y="9" width="24" height="17" rx="3"/><rect x="7" y="53" width="24" height="17" rx="3"/><rect x="49" y="53" width="24" height="17" rx="3"/><path d="M40 26v14H19v13m21-13h21v13"/>'
+  };
+  return `<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[symbol] || paths.blueprint}</svg>`;
+}
+
 function cardFace(ctx, card, {big = false} = {}) {
   const r = rarityOf(ctx, card), set = ctx.cards.sets.find(s => s.id === card.set), e = ctx.esc;
   const owned = r !== 'none';
-  return `<div class="tcg-card tcg-${r} ${big ? 'tcg-big' : ''}" style="--set:${set.color}" data-card="${e(card.id)}">
-    <div class="tcg-top"><span class="tcg-set">${e(set.title)}</span><span class="tcg-num">${card.number}/${set.size}</span></div>
-    <div class="tcg-art" data-symbol="${e(set.symbol)}">${owned ? '' : '?'}</div>
-    <div class="tcg-name">${owned ? e(card.term) : '???'}</div>
-    <div class="tcg-rarity">${RARITY_LABEL[r]}</div>
-    ${big && owned ? `<p class="tcg-text">${e(card.short)}</p><p class="tcg-sub">${e(card.detail)}</p><p class="tcg-trap"><b>Piège :</b> ${e(card.confusion)}</p>` : ''}
-    ${owned && cardDue(logOf(ctx, card)) ? '<span class="tcg-due">à réviser</span>' : ''}
+  const color = /^#[\da-f]{3,8}$/i.test(set.color) ? set.color : '#6486aa';
+  const top = `<div class="tcg-top"><span class="tcg-set">${e(set.title)}</span><span class="tcg-num">${String(card.number).padStart(2, '0')} / ${set.size}</span></div>`;
+  return `<div class="tcg-card tcg-${r} ${big ? 'tcg-big' : ''}" style="--set:${color}" data-card="${e(card.id)}">
+    <div class="tcg-turn">
+      <div class="tcg-face tcg-front">${top}
+        <div class="tcg-art">${setSymbol(set.symbol)}${owned ? '' : '<span class="tcg-lock">?</span>'}</div>
+        <div class="tcg-name">${owned ? e(card.term) : 'À découvrir'}</div>
+        <div class="tcg-rarity"><span aria-hidden="true">${{none:'◇',common:'◆',rare:'◆ ◆',epic:'✦',legendary:'✦ ✦'}[r]}</span> ${RARITY_LABEL[r]}</div>
+        ${owned && cardDue(logOf(ctx, card)) ? '<span class="tcg-due">À réviser</span>' : ''}
+      </div>
+      ${big && owned ? `<div class="tcg-face tcg-back" aria-hidden="true">${top}<h2>${e(card.term)}</h2><dl><dt>Définition</dt><dd>${e(card.short)}</dd><dt>Précision</dt><dd>${e(card.detail)}</dd><dt>Piège à éviter</dt><dd>${e(card.confusion)}</dd></dl></div>` : ''}
+    </div>
   </div>`;
 }
 
@@ -606,16 +656,28 @@ function albumPage(ctx, filter = 'all') {
   document.body.classList.add('lesson-mode');
   const all = ctx.cards.cards, owned = all.filter(c => rarityOf(ctx, c) !== 'none');
   const due = owned.filter(c => cardDue(logOf(ctx, c)));
-  const count = r => all.filter(c => rarityOf(ctx, c) === r).length;
-  const shown = filter === 'all' ? all : filter === 'due' ? due : all.filter(c => c.set === filter);
-  app.innerHTML = `<div class="lhome tcg-album"><h1 class="lpage">Collection</h1>
-    <p class="lnote">${owned.length} / ${all.length} cartes · ${RARITIES.map(r => `${RARITY_LABEL[r]} ${count(r)}`).join(' · ')}</p>
-    <button class="lhero" id="tcg-play"><span class="lhero-t">Défi cartes</span><span class="lhero-s">5 cartes : à réviser d’abord, puis nouvelles</span></button>
-    <div class="lchips tcg-filters"><button class="lchip" data-f="all">Toutes</button><button class="lchip" data-f="due">À réviser (${due.length})</button>${ctx.cards.sets.map(s => {const n = all.filter(c => c.set === s.id && rarityOf(ctx, c) !== 'none').length; return `<button class="lchip" data-f="${esc(s.id)}">${esc(s.title)}<small>${n}/${s.size}${n === s.size ? ' ✔' : ''}</small></button>`;}).join('')}</div>
-    <div class="tcg-grid">${shown.map(c => cardFace(ctx, c)).join('')}</div>
-    <p class="lnote">On gagne une carte en réussissant son défi sans aide. Elle devient Rare, Épique puis Légendaire avec des réussites espacées de plusieurs jours et la réussite du quiz de sa notion. Une carte ne perd jamais sa rareté.</p></div>`;
-  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => albumPage(ctx, b.dataset.f));
-  app.querySelectorAll('.tcg-grid [data-card]').forEach(el => el.onclick = () => cardDetail(ctx, el.dataset.card, () => albumPage(ctx, filter)));
+  app.innerHTML = `<div class="lhome tcg-album"><div class="tcg-heading"><p class="tcg-eyebrow">ATLAS DES CONNAISSANCES</p><h1 class="lpage">Ta collection</h1><p class="lnote">${owned.length} cartes obtenues sur ${all.length} · ${ctx.cards.sets.length} sets à explorer</p></div>
+    <button class="lhero" id="tcg-play"><span class="lhero-t">Défi cartes</span><span class="lhero-s">5 cartes · révisions et découvertes</span></button>
+    <div class="tcg-controls"><label>Afficher<select id="tcg-filter"><option value="all">Tous les sets</option><option value="due">À réviser (${due.length})</option>${ctx.cards.sets.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}</select></label><label>Trier<select id="tcg-sort"><option value="number">Numéro du set</option><option value="rarity">Rareté décroissante</option><option value="name">Nom de la carte</option></select></label></div>
+    <div id="tcg-sets"></div><p class="lnote">Gagne tes cartes en réussissant leurs défis. Fais-les évoluer avec des réussites espacées et les quiz de leur notion.</p></div>`;
+  const selection = app.querySelector('#tcg-filter'), sort = app.querySelector('#tcg-sort');
+  selection.value = filter;
+  const render = () => {
+    filter = selection.value;
+    const shown = filter === 'all' ? all : filter === 'due' ? due : all.filter(c => c.set === filter);
+    app.querySelector('#tcg-sets').innerHTML = ctx.cards.sets.map(set => {
+      const cards = shown.filter(c => c.set === set.id);
+      if (!cards.length) return '';
+      if (sort.value === 'rarity') cards.sort((a,b) => RARITIES.indexOf(rarityOf(ctx,b)) - RARITIES.indexOf(rarityOf(ctx,a)) || a.number-b.number);
+      if (sort.value === 'name') cards.sort((a,b) => a.term.localeCompare(b.term,'fr'));
+      const n = owned.filter(c => c.set === set.id).length, complete = n === set.size;
+      return `<section class="tcg-section ${complete ? 'tcg-complete' : ''}" aria-label="${esc(set.title)}"><div class="tcg-set-heading"><h2>${esc(set.title)}</h2><span>${complete ? '✦ Set complet · ' : ''}${n}/${set.size}</span></div><progress max="${set.size}" value="${n}" aria-label="Cartes obtenues dans ${esc(set.title)}"></progress><div class="tcg-grid">${cards.map(c => `<button class="tcg-open" data-open="${esc(c.id)}" aria-label="${rarityOf(ctx,c)==='none' ? 'Carte non obtenue' : esc(c.term)} · ${RARITY_LABEL[rarityOf(ctx,c)]} · ${c.number}/${set.size}">${cardFace(ctx,c)}</button>`).join('')}</div></section>`;
+    }).join('') || '<p class="lnote">Aucune carte à réviser pour le moment.</p>';
+    app.querySelectorAll('[data-open]').forEach(button => button.onclick = () => cardDetail(ctx, button.dataset.open, () => albumPage(ctx, filter)));
+  };
+  selection.onchange = render;
+  sort.onchange = render;
+  render();
   app.querySelector('#tcg-play').onclick = () => {
     const fresh = all.filter(c => rarityOf(ctx, c) === 'none');
     const pick = [...due, ...fresh.filter(c => ctx.unitScore(c.unit) > 0), ...fresh].slice(0, 5).map(c => c.id);
@@ -625,10 +687,23 @@ function albumPage(ctx, filter = 'all') {
 
 function cardDetail(ctx, id, back) {
   const c = ctx.cards.cards.find(x => x.id === id), r = rarityOf(ctx, c), log = logOf(ctx, c);
-  ctx.app.innerHTML = `<div class="lhome"><button class="lback" id="bk">← Collection</button>${cardFace(ctx, c, {big: true})}
+  ctx.app.innerHTML = `<div class="lhome tcg-detail"><button class="lback" id="bk">Collection</button>${cardFace(ctx, c, {big: true})}
+    ${r !== 'none' ? '<button class="tcg-flip-button" id="flip" aria-pressed="false">Retourner la carte</button>' : ''}
     <div class="lcard"><b>Prochaine étape</b><p>${ctx.esc(cardNext(log, ctx.unitScore(c.unit)))}</p><p class="lnote">${log.length} défi(s) · ${log.filter(e => e.ok).length} réussi(s)</p></div>
     <button class="lhero" id="one"><span class="lhero-t">${r === 'none' ? 'Gagner cette carte' : 'Défier cette carte'}</span><span class="lhero-s">1 question</span></button></div>`;
   ctx.app.querySelector('#bk').onclick = back;
+  if (r !== 'none') {
+    const card = ctx.app.querySelector('.tcg-card'), button = ctx.app.querySelector('#flip');
+    const flip = () => {
+      const turned = card.classList.toggle('tcg-flipped');
+      card.querySelector('.tcg-front').setAttribute('aria-hidden', String(turned));
+      card.querySelector('.tcg-back').setAttribute('aria-hidden', String(!turned));
+      button.setAttribute('aria-pressed', String(turned));
+      button.textContent = turned ? 'Voir le recto' : 'Lire le verso';
+    };
+    button.onclick = flip;
+    card.onclick = flip;
+  }
   ctx.app.querySelector('#one').onclick = () => cardChallengeRun(ctx, [id], () => cardDetail(ctx, id, back));
 }
 
