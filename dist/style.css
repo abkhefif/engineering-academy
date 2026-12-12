@@ -164,3 +164,15 @@ html:not([data-theme=light]) {--ink:#e6eef7;--soft:#9eafc5;--line:#34475f;--card
 .lchiplink{border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--g2);font-size:12px;font-weight:700;padding:3px 9px}
 .lfiche ul{padding-left:20px;line-height:1.6}.lq2{margin:10px 0 2px}
 .lfiche.hide .lans{filter:blur(6px);cursor:pointer;user-select:none}.lfiche.hide .lans:active{filter:none}
+/* ===== Cartes : style de base (fonctionnel) — à remplacer par le visuel de Codex dans cards.css ===== */
+.tcg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+.tcg-card{position:relative;border-radius:14px;border:3px solid var(--line);background:var(--card);padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:190px}
+.tcg-card .tcg-top{display:flex;justify-content:space-between;font-size:11px;color:var(--soft)}
+.tcg-art{flex:1;min-height:70px;border-radius:10px;background:var(--set);opacity:.85;display:grid;place-items:center;color:#fff;font-size:30px;font-weight:800}
+.tcg-name{font-weight:800;font-size:14px}.tcg-rarity{font-size:11px;font-weight:800;text-transform:uppercase;color:var(--soft)}
+.tcg-none{filter:grayscale(1);opacity:.55}.tcg-common{border-color:#94a3b8}.tcg-rare{border-color:#3b82f6}.tcg-epic{border-color:#a855f7}.tcg-legendary{border-color:#f59e0b}
+.tcg-big{max-width:340px;margin:10px auto;cursor:default}.tcg-big .tcg-art{min-height:140px}.tcg-text{font-weight:700}.tcg-sub,.tcg-trap{font-size:13px;color:var(--soft)}
+.tcg-due{position:absolute;top:-8px;right:-6px;background:var(--ko);color:#fff;border-radius:10px;font-size:10px;font-weight:800;padding:2px 7px}
+.lesson .tcg-card{max-width:200px;margin:0 auto 10px;min-height:150px;cursor:default}
+.tcg-reveal .tcg-card{max-width:180px;margin:10px auto}
+.tcg-banner{border-color:#f59e0b!important}

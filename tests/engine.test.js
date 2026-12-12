@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {validatePack,mergeExercises,progress,orderExercises,decode16,bitResult,confidenceCase,errorNotebook,errorExercises,seededPick,isError} from '../dist/engine.js';
+import {validatePack,mergeExercises,progress,orderExercises,decode16,bitResult,confidenceCase,errorNotebook,errorExercises,seededPick,isError,cardChallenge,cardRarity,cardDue,cardId} from '../dist/engine.js';
 const pack=JSON.parse(fs.readFileSync(new URL('../dist/exercises.json',import.meta.url)));
 test('all shipped exercises validate',()=>assert.equal(validatePack(pack).exercises.length,pack.exercises.length));
 test('invalid answer and duplicate ids rejected',()=>{const q=pack.exercises.find(q=>q.type==='mcq');assert.throws(()=>validatePack({schemaVersion:1,exercises:[{...q,answer:99}]}));assert.throws(()=>validatePack({schemaVersion:1,exercises:[q,q]}));});
@@ -64,5 +64,33 @@ test('every course unit references existing quiz questions and has valid checks'
  for(const c of courses.courses)for(const u of c.units){
   assert.ok(u.quiz.length>=3,u.id);for(const id of u.quiz)assert.ok(ids.has(id),id);
   for(const card of u.cards){assert.ok(['text','widget','check'].includes(card.type),u.id);if(card.type==='check')assert.ok(card.answer>=0&&card.answer<card.options.length,u.id);}
+ }
+});
+
+const cardsPack=JSON.parse(fs.readFileSync(new URL('../dist/cards.json',import.meta.url)));
+test('card rarity rises only with spaced, unassisted successes and unit quiz score',()=>{
+ const d=n=>new Date(Date.parse('2026-12-01T10:00:00Z')+n*86400000).toISOString();
+ const ok=n=>({date:d(n),ok:true,assisted:false}), ko=n=>({date:d(n),ok:false,assisted:false});
+ assert.equal(cardRarity([]),'none');
+ assert.equal(cardRarity([ko(0)]),'none');
+ assert.equal(cardRarity([{...ok(0),assisted:true}]),'none');
+ assert.equal(cardRarity([ok(0)]),'common');
+ assert.equal(cardRarity([ok(0),ok(0)]),'common');          // même jour : pas de rare
+ assert.equal(cardRarity([ok(0),ok(3)]),'rare');
+ assert.equal(cardRarity([ok(0),ok(3),ok(7)],0.5),'rare');   // quiz insuffisant pour épique
+ assert.equal(cardRarity([ok(0),ok(3),ok(7)],0.6),'epic');
+ assert.equal(cardRarity([ok(0),ok(3),ok(7),ok(14)],0.8),'legendary');
+ assert.equal(cardRarity([ok(0),ok(3),ok(7),ok(14),ko(20)],0.8),'legendary'); // ne redescend jamais
+ assert.equal(cardDue([ok(0),ko(1)],Date.parse(d(1))),true);
+ assert.equal(cardDue([ok(0)],Date.parse(d(1))),false);
+ assert.equal(cardDue([ok(0)],Date.parse(d(3))),true);
+});
+test('every card has a valid challenge with its own definition as answer',()=>{
+ const ids=new Set();
+ for(const c of cardsPack.cards){
+  assert.ok(!ids.has(c.id),c.id); ids.add(c.id); assert.equal(c.id,cardId(c.term));
+  const q=cardChallenge(c,cardsPack.cards,42);
+  assert.equal(q.options.length,3,c.id); assert.equal(q.options[q.answer],c.short,c.id);
+  assert.equal(new Set(q.options).size,3,c.id);
  }
 });

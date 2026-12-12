@@ -86,3 +86,7 @@ Publier une mise à jour : `git add -A && git commit -m "…" && git push && git
 ### 12/12/2026 (soir) — Navigation mobile, architecture, glossaire, fiches
 
 Barre d'onglets mobile et page « Plus » ; code avec retour à la ligne et taille réglable ; catégorie « Architecture et qualité » (4 notions, schéma d'architecture de passerelle) ; code pour toutes les notions (31 exercices) ; 3 vérifications par leçon ; glossaire de 103 termes ; fiches de synthèse avec réponses masquables et export Markdown. Sources : `content/courses_src.py`, `content/code_src.py`, `content/glossary_src.py`. Testé : parcours complet en émulation iPhone 13 (121 cartes, 9 schémas, 31 codes, glossaire, fiches, bascule de thème), aucune erreur JavaScript ; 15 tests Node.
+
+### 12/12/2026 — Mode cartes à collectionner (règles et version fonctionnelle)
+
+103 cartes (une par terme du glossaire, 8 sets). Gain par défi sans aide ; rareté Commune → Rare → Épique → Légendaire selon des réussites espacées et le quiz de la notion ; jamais de perte de rareté ; « à réviser » selon l'ancienneté. Accès : Plus → Collection, bannière sur Apprendre, « Défi cartes de cette notion » dans l'onglet Quiz d'une notion. Règles dans `engine.js` (testées), données `content/cards_src.py`, interface `dist/cards.js`. Visuel final : voir `CARDS_SPEC.md` (Codex).
